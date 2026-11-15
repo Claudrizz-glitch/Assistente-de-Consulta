@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Iterable
 
 from ..models import TranscriptSegment
@@ -67,7 +67,7 @@ class TextCleaner:
         # "eu tenho eu tenho febre"). Do maior n-grama para o menor.
         for n in range(self.config.max_repeat_ngram, 0, -1):
             words = r"\w+" + r"(?:\s+\w+)" * (n - 1)
-            pattern = re.compile(rf"\b({words})(?:[\s,]+\1\b)+", re.IGNORECASE)
+            pattern = re.compile(rf"\b({words})(?:[\s,\-]+\1\b)+", re.IGNORECASE)
             text = pattern.sub(r"\1", text)
         return text
 
@@ -78,11 +78,17 @@ class TextCleaner:
             text = self.clean_text(seg.text)
             if not text:
                 continue
-            current = TranscriptSegment(seg.speaker, seg.start, seg.end, text)
+            current = replace(seg, text=text)
             if cleaned and self._is_fragment_of(cleaned[-1], current):
                 prev = cleaned.pop()
-                merged = self._remove_repetitions(f"{prev.text} {current.text}")
-                current = TranscriptSegment(prev.speaker, prev.start, current.end, merged)
+                current = TranscriptSegment(
+                    prev.speaker,
+                    prev.start,
+                    current.end,
+                    self._remove_repetitions(f"{prev.text} {current.text}"),
+                    confidence=_min_confidence(prev.confidence, current.confidence),
+                    uncertain=prev.uncertain or current.uncertain,
+                )
             cleaned.append(current)
         return cleaned
 
@@ -92,3 +98,8 @@ class TextCleaner:
             and (cur.start - prev.end) <= self.config.merge_gap
             and not prev.text.endswith(_TERMINAL_PUNCTUATION)
         )
+
+
+def _min_confidence(a: float | None, b: float | None) -> float | None:
+    values = [v for v in (a, b) if v is not None]
+    return min(values) if values else None

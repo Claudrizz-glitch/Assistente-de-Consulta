@@ -46,6 +46,8 @@ class SimulatedTranscriptSource:
                         start=float(item["inicio"]),
                         end=float(item["fim"]),
                         text=str(item["texto"]),
+                        confidence=item.get("confianca"),
+                        uncertain=bool(item.get("incerto", False)),
                     )
                 )
             except (KeyError, TypeError, ValueError) as exc:

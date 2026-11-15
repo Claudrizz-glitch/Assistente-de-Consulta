@@ -23,6 +23,8 @@ class TextCleanerTests(unittest.TestCase):
     def test_removes_immediate_repetitions(self):
         self.assertEqual(self.cleaner.clean_text("uma dor dor de cabeça"), "uma dor de cabeça")
         self.assertEqual(self.cleaner.clean_text("eu tenho eu tenho tosse"), "eu tenho tosse")
+        self.assertEqual(self.cleaner.clean_text("uma dor-dor de cabeça"), "uma dor de cabeça")
+        self.assertEqual(self.cleaner.clean_text("guarda-chuva"), "guarda-chuva")
 
     def test_does_not_remove_meaningful_words(self):
         text = "A humidade piorou a tosse."

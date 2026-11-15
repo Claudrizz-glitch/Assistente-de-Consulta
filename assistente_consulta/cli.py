@@ -5,6 +5,9 @@ Exemplos::
     python -m assistente_consulta exemplos/consulta_simulada.json --sem-llm
     python -m assistente_consulta exemplos/consulta_simulada.json
     python -m assistente_consulta exemplos/consulta_simulada.json --json saida.json
+    python -m assistente_consulta --audio consulta.wav --somente-transcricao
+    python -m assistente_consulta --microfone --sem-llm
+    python -m assistente_consulta --listar-dispositivos
 
 Esta CLI é uma ferramenta de desenvolvimento e avaliação; a interface de
 usuário para o profissional de saúde está prevista para 06/27.
@@ -34,10 +37,21 @@ _KIND_LABEL = {
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="assistente_consulta",
-        description="Processa uma transcrição simulada de consulta médica.",
+        description="Processa uma consulta médica (transcrição simulada, arquivo de áudio ou microfone).",
     )
-    parser.add_argument("transcricao", help="arquivo JSON da transcrição simulada")
+    entrada = parser.add_mutually_exclusive_group(required=True)
+    entrada.add_argument("transcricao", nargs="?", help="arquivo JSON de transcrição simulada")
+    entrada.add_argument("--audio", metavar="ARQUIVO", help="transcreve um arquivo de áudio (wav, mp3, m4a...)")
+    entrada.add_argument(
+        "--microfone", nargs="?", const="", metavar="DISPOSITIVO",
+        help="captura contínua do microfone (padrão: primeiro dispositivo); Ctrl+C encerra",
+    )
+    entrada.add_argument("--listar-dispositivos", action="store_true", help="lista os microfones disponíveis")
     parser.add_argument("--sem-llm", action="store_true", help="executa apenas as etapas determinísticas")
+    parser.add_argument("--somente-transcricao", action="store_true", help="apenas captura e transcreve (sem blocos/LLM)")
+    parser.add_argument("--modelo-stt", metavar="NOME", help="modelo faster-whisper (tiny, base, small, medium...)")
+    parser.add_argument("--sem-diarizacao", action="store_true", help="não identifica interlocutores")
+    parser.add_argument("--salvar-transcricao", metavar="ARQUIVO", help="grava a transcrição em JSON (formato simulado)")
     parser.add_argument("--json", metavar="ARQUIVO", help="grava o registro completo em JSON")
     args = parser.parse_args(argv)
 
@@ -46,12 +60,89 @@ def main(argv: list[str] | None = None) -> int:
             stream.reconfigure(encoding="utf-8")
 
     settings = Settings.from_env()
-    try:
-        source = SimulatedTranscriptSource.from_file(args.transcricao)
-    except (OSError, TranscriptFormatError) as exc:
-        print(f"Erro ao ler transcrição: {exc}", file=sys.stderr)
-        return 2
+    if args.modelo_stt:
+        settings.stt.model = args.modelo_stt
 
+    if args.listar_dispositivos:
+        from .audio.pyav_source import list_input_devices  # noqa: PLC0415
+
+        for name in list_input_devices():
+            print(name)
+        return 0
+
+    live = None
+    if args.transcricao:
+        try:
+            source = SimulatedTranscriptSource.from_file(args.transcricao)
+        except (OSError, TranscriptFormatError) as exc:
+            print(f"Erro ao ler transcrição: {exc}", file=sys.stderr)
+            return 2
+    else:
+        try:
+            live = _build_live_source(args, settings)
+        except Exception as exc:  # erros de dependência, modelo ou dispositivo
+            print(f"Erro ao preparar a transcrição: {exc}", file=sys.stderr)
+            return 2
+        source = live
+
+    try:
+        if args.somente_transcricao:
+            for seg in source.segments():
+                _print_segment(seg)
+            return _finish_transcription(args, live)
+        return _run_pipeline(args, settings, source, live)
+    except KeyboardInterrupt:
+        print("\nCaptura encerrada pelo usuário.", file=sys.stderr)
+        if live is not None:
+            live.close()
+        return _finish_transcription(args, live)
+
+
+def _build_live_source(args, settings: Settings):
+    from .audio.pyav_source import FileAudioSource, MicrophoneSource  # noqa: PLC0415
+    from .transcription.speakers import DiarizationError, PyannoteDiarizer  # noqa: PLC0415
+    from .transcription.streaming import StreamingTranscriptSource  # noqa: PLC0415
+    from .transcription.stt import FasterWhisperTranscriber  # noqa: PLC0415
+
+    if args.audio:
+        audio = FileAudioSource(args.audio, settings.chunking)
+    else:
+        audio = MicrophoneSource(args.microfone or None, settings.chunking)
+        print(f"Capturando áudio de: {audio.device} (Ctrl+C para encerrar)", file=sys.stderr)
+
+    print(f"Carregando modelo STT '{settings.stt.model}'...", file=sys.stderr)
+    recognizer = FasterWhisperTranscriber(settings.stt)
+    diarizer = None
+    if not args.sem_diarizacao:
+        try:
+            diarizer = PyannoteDiarizer(settings.diarization_model, settings.hf_token)
+        except DiarizationError as exc:
+            print(f"Aviso: diarização indisponível; falantes ficarão como DESCONHECIDO. {exc}", file=sys.stderr)
+
+    def on_event(event):
+        print(f"[{event.kind}] {event.start:.1f}s–{event.end:.1f}s: {event.detail}", file=sys.stderr)
+
+    return StreamingTranscriptSource(audio, recognizer, diarizer, on_event=on_event)
+
+
+def _print_segment(seg) -> None:
+    flag = " [incerto]" if seg.uncertain else ""
+    conf = f" (conf. {seg.confidence:.2f})" if seg.confidence is not None else ""
+    print(f"[{seg.start:7.2f}–{seg.end:7.2f}] {seg.speaker}: {seg.text}{conf}{flag}")
+
+
+def _finish_transcription(args, live) -> int:
+    if live is not None and args.salvar_transcricao:
+        from .transcription.streaming import transcript_to_dict  # noqa: PLC0415
+
+        data = transcript_to_dict(live.transcript, "Transcrição gerada pelo STT local.")
+        data["eventos"] = [e.to_dict() for e in live.events]
+        Path(args.salvar_transcricao).write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"Transcrição gravada em {args.salvar_transcricao}", file=sys.stderr)
+    return 0
+
+
+def _run_pipeline(args, settings: Settings, source, live) -> int:
     relevance = insights = None
     if not args.sem_llm:
         relevance_llm = OllamaClient(settings.relevance_model, settings.ollama_url, timeout=settings.llm_timeout)
@@ -81,7 +172,7 @@ def main(argv: list[str] | None = None) -> int:
             encoding="utf-8",
         )
         print(f"Registro gravado em {args.json}")
-    return 0
+    return _finish_transcription(args, live)
 
 
 def _print_result(r: BlockResult) -> None:

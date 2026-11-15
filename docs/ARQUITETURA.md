@@ -1,15 +1,32 @@
 # Arquitetura e decisões técnicas
 
-Fonte autoritativa de requisitos: **Projeto de Pesquisa** (PIBITI). Este
-documento registra como cada requisito foi traduzido em código e o que
-permanece em aberto.
+Fonte autoritativa de requisitos: **Projeto de Pesquisa** (PIBITI), versão
+atualizada com levantamento de requisitos (RF/RNF/RN), casos de uso
+(CSU01–CSU12) e definição da stack tecnológica. Este documento registra como
+cada requisito foi traduzido em código e o que permanece em aberto.
+
+## Stack tecnológica (definida no Projeto de Pesquisa)
+
+| Camada | Tecnologia | Situação no código |
+|---|---|---|
+| Linguagem | Python | Em uso |
+| Áudio | PyAV | Em uso (`audio/pyav_source.py`) — 11/26 |
+| STT | faster-whisper | Em uso (`transcription/stt.py`) — 11/26 |
+| Diarização | pyannote.audio | Em uso (`transcription/speakers.py`) — requer `HF_TOKEN` |
+| NLP básico | Python + regex | Em uso (`processing/`) |
+| LLM runtime / modelo | Ollama / Llama | Em uso (`llm/`) |
+| Cliente LLM | ollama-python | **Divergente**: o código usa a API HTTP do Ollama diretamente (ver pendências) |
+| Modelo Llama inicial | Llama 3.2 3B | **Divergente**: padrão atual `llama3` (8B); configurável por ambiente |
+| Embeddings, banco vetorial, RAG | BGE-M3, Sentence Transformers, Qdrant, RAG próprio | Etapa futura (contrato `retrieval.Retriever` pronto) |
+| Interface | Streamlit | Etapa futura |
+| Avaliação | jiwer, pyannote.metrics, Ragas, Pandas, Jupyter, scikit-learn | Etapa futura (12/26 em diante) |
 
 ## Rastreabilidade requisito → implementação
 
 | Projeto de Pesquisa | Implementação |
 |---|---|
-| (a) Captura de áudio | Não implementado — tecnologia não selecionada |
-| (b) STT local contínuo, múltiplos interlocutores | `transcription.TranscriptSource` (contrato: segmentos com interlocutor e tempo) |
+| (a) Captura de áudio — RF01, RF02, CSU02 | `audio.pyav_source.MicrophoneSource` / `FileAudioSource` + `audio.chunking.SilenceChunker` |
+| (b) STT local contínuo, múltiplos interlocutores — RF03, CSU03 | `transcription.stt.FasterWhisperTranscriber`, `transcription.speakers.PyannoteDiarizer`, `transcription.streaming.StreamingTranscriptSource` |
 | (c) Limpeza: ruídos, repetição, fragmentação | `processing.cleaning.TextCleaner` |
 | (d) Blocos por pausa, tamanho, tempo e palavras-chave | `processing.segmentation.BlockBuilder` + `processing.keywords.KeywordDetector` |
 | Critérios limitantes de envio ao LLM (custo e contexto) | `processing.selection.SelectionPolicy` |
@@ -21,9 +38,10 @@ permanece em aberto.
 
 ## Decisões técnicas tomadas
 
-1. **Somente biblioteca padrão.** Nenhuma dependência externa foi necessária
-   nesta etapa, em linha com a priorização de ferramentas gratuitas, abertas e
-   leves. Testes usam `unittest`.
+1. **Núcleo só com biblioteca padrão.** As etapas de texto, blocos e LLM não
+   têm dependências externas. Áudio/STT (`.[stt]`) e diarização
+   (`.[diarizacao]`) são extras opcionais com importação tardia. Os testes
+   usam `unittest`.
 2. **Ollama via API HTTP local** (`/api/generate`) em vez de `ollama run` por
    subprocesso (protótipo). Motivo: saída JSON estruturada (`format: json`),
    temperatura 0 para reprodutibilidade e erros tratáveis. Continua 100% local.
@@ -58,11 +76,68 @@ permanece em aberto.
     `BlockBuilder.add/flush` processam segmentos à medida que chegam,
     preparando a integração com STT em tempo real.
 
+## Captura de áudio e STT (cronograma 11/26)
+
+Fluxo: `AudioSource` (PyAV) → fragmentos → `FasterWhisperTranscriber` →
+`PyannoteDiarizer` → `assign_speakers` → `TranscriptSegment` →
+`ConsultationPipeline.stream`.
+
+11. **Formato interno do áudio**: float32 mono 16 kHz, reamostrado pelo PyAV
+    na leitura, que é o formato de entrada do faster-whisper e do pyannote.
+12. **Fragmentação por silêncio** (`SilenceChunker`): depois de no mínimo 5 s,
+    corta no primeiro silêncio de 0,5 s (RMS < 0,01); sem silêncio, corta em
+    20 s. Assim evita cortar palavras e mantém a latência limitada. Os valores
+    são iniciais e serão calibrados em 12/26.
+13. **faster-whisper**: padrão `small`, `int8`, CPU (o hardware de
+    desenvolvimento não tem GPU CUDA), idioma `pt`, `vad_filter` ligado
+    (fragmentos sem fala não geram texto, CSU03 A1) e marcação temporal por
+    palavra. O tamanho do modelo não é fixado pela stack e é configurável.
+14. **Confiança e incerteza** (CSU03 A2, RN18): `confidence = exp(avg_logprob)`.
+    Um trecho é marcado como incerto se `avg_logprob < -1,0` ou
+    `no_speech_prob > 0,6`. Trechos incertos são mantidos e chegam ao LLM com
+    a marca `[transcrição incerta]`.
+15. **Diarização por palavra**: os turnos do pyannote (versão
+    "exclusive", sem sobreposição) são cruzados com os tempos de cada
+    palavra. Um segmento do Whisper que contenha falas de duas pessoas é
+    dividido na troca de falante.
+16. **Rótulos globais de falantes** (`SpeakerRegistry`): como cada fragmento é
+    diarizado isoladamente, os rótulos locais do pyannote são associados aos
+    falantes já conhecidos por similaridade de cosseno dos embeddings de voz
+    (limiar 0,5), gerando `FALANTE_1`, `FALANTE_2`, ... estáveis durante a
+    consulta. A associação de cada falante a um papel (médico/paciente),
+    prevista no CSU01, depende da interface (06/27).
+17. **Tratamento de falhas** (`StreamingTranscriptSource`): falha do STT gera
+    uma lacuna registrada e a captura continua (CSU03 E1). Falha da diarização
+    mantém o texto com falante `DESCONHECIDO` (CSU03 A3). Saturação do áudio
+    (CSU02 A1) e processamento mais lento que o tempo real (CSU03 E2) também
+    são registrados. Tudo vai para `eventos` no JSON da transcrição (RNF21).
+18. **Áudio de teste fictício**: `scripts/gerar_audio_simulado.py` sintetiza
+    a consulta simulada com duas vozes pt-BR locais do Windows e grava a
+    transcrição de referência com os tempos reais, base para medir WER/DER
+    com jiwer/pyannote.metrics em 12/26. Arquivos de áudio não são versionados.
+
+### Verificação realizada (11/26)
+
+- Captura real do microfone ("Microfone (Realtek(R) Audio)") via DirectShow:
+  fragmentos contínuos com tempos corretos.
+- Áudio fictício de 69 s (2 vozes) → faster-whisper `small`/int8/CPU: todas
+  as 16 falas transcritas corretamente, com pequenas variações. O pipeline
+  completo (áudio → blocos) levou cerca de 34 s, incluindo o carregamento
+  do modelo, ou seja, mais rápido que o tempo real nesta CPU (Ryzen 7 7735HS).
+  O resultado reproduziu os mesmos 4 blocos e as mesmas decisões de seleção
+  da transcrição simulada original.
+- Diarização real **não verificada**: o modelo pyannote exige aceite de
+  termos no Hugging Face e `HF_TOKEN`, ainda não configurados. A lógica de
+  atribuição e de rótulos globais está coberta por testes com dados simulados.
+
 ## Pendências que dependem de decisões ou recursos externos
 
 | Item | Dependência |
 |---|---|
-| Captura de áudio e motor de STT local com diarização | Seleção de tecnologia (cronograma 10/26–11/26) e testes de desempenho no hardware disponível (12/26) |
+| Diarização real com pyannote | Aceite dos termos do modelo no Hugging Face e `HF_TOKEN` (ação do pesquisador) |
+| Testes e ajustes do STT: WER, DER, latência, escolha do tamanho do modelo, calibração da fragmentação | Cronograma 12/26 (jiwer, pyannote.metrics) |
+| Associação falante → papel (médico/paciente) | Interface de usuário (06/27, CSU01) |
+| Alinhar cliente LLM (`ollama-python`) e modelo inicial (`llama3.2:3b`) à stack | Decisão do pesquisador; exige `pip install ollama` e `ollama pull llama3.2:3b` |
 | Modelo de linguagem especializado em domínio médico | Seleção e verificação de viabilidade local (05/27) |
 | Base de conhecimento médica, indexação e banco vetorial | Escolha de fontes com licença compatível e tecnologia de recuperação (04/27) |
 | Léxico de palavras-chave clínicas | Revisão por profissional de saúde (02/27) |

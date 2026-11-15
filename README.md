@@ -25,7 +25,11 @@ Pipeline modular, conforme "Materiais e Métodos" do Projeto de Pesquisa:
 
 | Módulo | Responsabilidade | Situação |
 |---|---|---|
-| `transcription/` | Contrato `TranscriptSource`; fonte simulada (JSON) | Contrato pronto; motor STT **pendente de seleção** |
+| `audio/` | Captura do microfone e leitura de arquivos (PyAV), fragmentação por silêncio | Implementado (11/26) |
+| `transcription/stt.py` | STT local com faster-whisper, confiança e trechos incertos | Implementado (11/26) |
+| `transcription/speakers.py` | Diarização pyannote.audio + rótulos globais de falantes | Implementado; **requer `HF_TOKEN`** para baixar o modelo |
+| `transcription/streaming.py` | Transcrição contínua com registro de lacunas e atrasos | Implementado (11/26) |
+| `transcription/simulated.py` | Transcrição simulada (JSON) para testes | Implementado |
 | `processing/cleaning.py` | Remoção de hesitações, repetições e fragmentação | Implementado |
 | `processing/segmentation.py` | Blocos por pausa, tamanho e tempo (incremental) | Implementado |
 | `processing/keywords.py` | Detecção de palavras-chave por léxico JSON | Implementado (léxico **preliminar**) |
@@ -36,15 +40,29 @@ Pipeline modular, conforme "Materiais e Métodos" do Projeto de Pesquisa:
 | `analysis/insights.py` | Insights separando relato / evidência / inferência | Implementado (modelo médico **pendente**) |
 | `analysis/safety.py` | Bloqueio de prescrição, dosagem, conduta, diagnóstico | Implementado (salvaguarda mínima) |
 | `pipeline.py` | Orquestração em lote e contínua, com registro | Implementado |
-| `cli.py` | Execução de consultas simuladas | Implementado (ferramenta de desenvolvimento) |
+| `cli.py` | Execução com JSON simulado, arquivo de áudio ou microfone | Implementado (ferramenta de desenvolvimento) |
 
 Detalhes e decisões técnicas: [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
 
 ## Requisitos
 
-- Python 3.10+ (apenas biblioteca padrão nesta etapa)
+- Python 3.10+ — o núcleo (texto, blocos, LLM) usa apenas a biblioteca padrão
 - [Ollama](https://ollama.com) local com o modelo `llama3` (`ollama pull llama3`) — necessário
   apenas para as etapas com LLM
+- Captura de áudio e STT (opcional): `pip install -e .[stt]` (faster-whisper, PyAV, numpy).
+  O modelo Whisper é baixado na primeira execução (`small` ≈ 480 MB) e roda localmente.
+- Diarização (opcional): `pip install -e .[diarizacao]` (pyannote.audio + torch CPU). O modelo
+  `pyannote/speaker-diarization-community-1` é de acesso restrito: aceite os termos em
+  <https://hf.co/pyannote/speaker-diarization-community-1>, crie um token de leitura em
+  <https://hf.co/settings/tokens> e defina a variável de ambiente `HF_TOKEN`. O token só é
+  usado para o download; a inferência é local. Sem ele, os falantes ficam como `DESCONHECIDO`.
+
+Ambiente recomendado:
+
+```bash
+python -m venv .venv
+.venv/Scripts/python -m pip install -e .[stt,diarizacao]
+```
 
 ## Uso
 
@@ -60,9 +78,31 @@ Pipeline completo com LLM local, gravando o registro de rastreabilidade:
 python -m assistente_consulta exemplos/consulta_simulada.json --json saidas/registro.json
 ```
 
+Transcrição de um arquivo de áudio (somente STT, gravando a transcrição):
+
+```bash
+python -m assistente_consulta --audio consulta.wav --somente-transcricao --salvar-transcricao saidas/transcricao.json
+```
+
+Captura contínua do microfone com o pipeline completo (Ctrl+C encerra):
+
+```bash
+python -m assistente_consulta --listar-dispositivos
+python -m assistente_consulta --microfone --sem-llm
+```
+
+Áudio de consulta FICTÍCIA para testes (vozes pt-BR do Windows, uma por
+interlocutor), com transcrição de referência para avaliação do STT:
+
+```bash
+python scripts/gerar_audio_simulado.py exemplos/consulta_simulada.json saidas/consulta_simulada
+```
+
 Configuração por variáveis de ambiente: `ASSISTENTE_OLLAMA_URL`,
 `ASSISTENTE_MODELO_RELEVANCIA`, `ASSISTENTE_MODELO_INSIGHTS`,
-`ASSISTENTE_PALAVRAS_CHAVE` (léxico alternativo).
+`ASSISTENTE_PALAVRAS_CHAVE` (léxico alternativo), `ASSISTENTE_MODELO_STT`,
+`ASSISTENTE_STT_DISPOSITIVO`, `ASSISTENTE_STT_PRECISAO`,
+`ASSISTENTE_MODELO_DIARIZACAO`, `HF_TOKEN`.
 
 ## Testes
 
@@ -70,7 +110,9 @@ Configuração por variáveis de ambiente: `ASSISTENTE_OLLAMA_URL`,
 python -m unittest discover -s tests -t .
 ```
 
-Os testes não dependem do Ollama (usam LLM simulado e servidor HTTP local).
+Os testes não dependem do Ollama nem dos modelos de STT/diarização (usam
+componentes simulados). Testes de áudio são pulados se numpy/PyAV não estiverem
+instalados.
 Todos os dados de teste e exemplos são **fictícios**.
 
 ## Estrutura
@@ -78,6 +120,7 @@ Todos os dados de teste e exemplos são **fictícios**.
 ```
 assistente_consulta/   pacote principal
 exemplos/              transcrições simuladas fictícias
+scripts/               utilitários (geração de áudio fictício)
 tests/                 testes automatizados (unittest)
 docs/                  documentação técnica
 prototipos/            protótipo inicial (registro histórico)

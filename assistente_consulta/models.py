@@ -15,14 +15,24 @@ from enum import Enum
 from typing import Any
 
 
+UNKNOWN_SPEAKER = "DESCONHECIDO"
+
+
 @dataclass(frozen=True)
 class TranscriptSegment:
-    """Trecho de fala atribuído a um interlocutor, com marcação temporal (s)."""
+    """Trecho de fala atribuído a um interlocutor, com marcação temporal (s).
+
+    ``confidence`` (0–1) vem do STT, quando disponível; ``uncertain`` marca
+    trechos de baixa confiança, que são mantidos e sinalizados (CSU03 A2).
+    Quando o falante não é distinguível, usa-se ``UNKNOWN_SPEAKER`` (CSU03 A3).
+    """
 
     speaker: str
     start: float
     end: float
     text: str
+    confidence: float | None = None
+    uncertain: bool = False
 
     def __post_init__(self) -> None:
         if self.end < self.start:
@@ -62,7 +72,10 @@ class TextBlock:
     @property
     def text(self) -> str:
         """Texto do bloco com identificação do interlocutor em cada linha."""
-        return "\n".join(f"{s.speaker}: {s.text}" for s in self.segments)
+        return "\n".join(
+            f"{s.speaker}: {s.text}" + (" [transcrição incerta]" if s.uncertain else "")
+            for s in self.segments
+        )
 
     @property
     def plain_text(self) -> str:
