@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "assistente-consulta"
+version = "0.1.0"
+description = "Assistente inteligente de apoio a consultas médicas via transcrição e LLMs locais (ferramenta de apoio, não diagnóstica)."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []  # apenas biblioteca padrão nesta etapa
+
+[project.scripts]
+assistente-consulta = "assistente_consulta.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["assistente_consulta*"]
+
+[tool.setuptools.package-data]
+"assistente_consulta.data" = ["*.json"]

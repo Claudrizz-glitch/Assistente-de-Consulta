@@ -1,0 +1,29 @@
+{
+  "_aviso": "Léxico PRELIMINAR para desenvolvimento e testes. Não validado clinicamente. Deve ser revisado por profissional de saúde antes de qualquer avaliação do sistema.",
+  "categorias": {
+    "sintomas": [
+      "dor", "dores", "febre", "tosse", "falta de ar", "náusea", "enjoo", "vômito",
+      "diarreia", "tontura", "desmaio", "cansaço", "fadiga", "sangramento",
+      "palpitação", "palpitações", "formigamento", "dormência", "inchaço",
+      "coceira", "manchas", "perda de peso", "dor de cabeça", "dor no peito",
+      "sintoma", "sintomas", "symptom", "symptoms"
+    ],
+    "sinais_vitais": [
+      "pressão", "pressão alta", "pressão baixa", "batimentos", "frequência cardíaca",
+      "temperatura", "saturação", "glicemia"
+    ],
+    "medicamentos_e_alergias": [
+      "remédio", "remédios", "medicamento", "medicamentos", "medicação",
+      "alergia", "alérgico", "alérgica", "comprimido", "antibiótico"
+    ],
+    "historico": [
+      "histórico", "diabetes", "hipertensão", "asma", "cirurgia", "internação",
+      "internado", "internada", "gestante", "grávida", "fumante", "cigarro",
+      "álcool", "história familiar"
+    ],
+    "evolucao_temporal": [
+      "há dias", "há semanas", "há meses", "desde ontem", "piorou", "piorando",
+      "melhorou", "começou", "de repente", "persistente"
+    ]
+  }
+}
