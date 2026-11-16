@@ -115,7 +115,12 @@ class InsightGenerator:
             content, quote = _field(item, "conteudo"), _field(item, "trecho")
             if not content:
                 continue
-            quote_norm = " ".join(normalize_for_matching(quote).split()).strip(" .,\"'")
+            # Modelos menores às vezes omitem "trecho" e põem a citação literal
+            # no próprio conteúdo; ela é aceita só se estiver literalmente no bloco.
+            quote_norm = _normalize_quote(quote)
+            if not (quote_norm and quote_norm in block_norm):
+                if _normalize_quote(content) in block_norm:
+                    quote, quote_norm = content, _normalize_quote(content)
             if not quote_norm or quote_norm not in block_norm:
                 insight.warnings.append(
                     f"Relato descartado por não ter trecho verificável no bloco: {content!r}"
@@ -152,6 +157,10 @@ class InsightGenerator:
             insight.blocked_items.append(f"[{', '.join(violations)}] {item.content}")
         else:
             insight.items.append(item)
+
+
+def _normalize_quote(text: str) -> str:
+    return " ".join(normalize_for_matching(text).split()).strip(" .,\"'?!")
 
 
 def _as_list(value: Any) -> list:

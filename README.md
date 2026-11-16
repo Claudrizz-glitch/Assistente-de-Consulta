@@ -34,8 +34,8 @@ Pipeline modular, conforme "Materiais e Métodos" do Projeto de Pesquisa:
 | `processing/segmentation.py` | Blocos por pausa, tamanho e tempo (incremental) | Implementado |
 | `processing/keywords.py` | Detecção de palavras-chave por léxico JSON | Implementado (léxico **preliminar**) |
 | `processing/selection.py` | Critérios limitantes de envio ao LLM + contexto | Implementado |
-| `llm/` | Interface `LLMClient`; cliente Ollama local | Implementado |
-| `analysis/relevance.py` | Decisão de relevância clínica via LLM | Implementado (llama3) |
+| `llm/` | Interface `LLMClient`; cliente Ollama local (`ollama-python`) | Implementado |
+| `analysis/relevance.py` | Decisão de relevância clínica via LLM | Implementado (`llama3.2:3b`) |
 | `retrieval/` | Contrato `Retriever` com fontes rastreáveis | Contrato pronto; base de conhecimento **pendente** |
 | `analysis/insights.py` | Insights separando relato / evidência / inferência | Implementado (modelo médico **pendente**) |
 | `analysis/safety.py` | Bloqueio de prescrição, dosagem, conduta, diagnóstico | Implementado (salvaguarda mínima) |
@@ -46,8 +46,8 @@ Detalhes e decisões técnicas: [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
 
 ## Requisitos
 
-- Python 3.10+ — o núcleo (texto, blocos, LLM) usa apenas a biblioteca padrão
-- [Ollama](https://ollama.com) local com o modelo `llama3` (`ollama pull llama3`) — necessário
+- Python 3.10+ e o cliente oficial do Ollama: `pip install -e .` (instala `ollama`)
+- [Ollama](https://ollama.com) local com o modelo `llama3.2:3b` (`ollama pull llama3.2:3b`) — necessário
   apenas para as etapas com LLM
 - Captura de áudio e STT (opcional): `pip install -e .[stt]` (faster-whisper, PyAV, numpy).
   O modelo Whisper é baixado na primeira execução (`small` ≈ 480 MB) e roda localmente.

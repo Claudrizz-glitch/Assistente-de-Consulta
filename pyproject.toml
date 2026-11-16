@@ -8,7 +8,9 @@ version = "0.1.0"
 description = "Assistente inteligente de apoio a consultas médicas via transcrição e LLMs locais (ferramenta de apoio, não diagnóstica)."
 readme = "README.md"
 requires-python = ">=3.10"
-dependencies = []  # núcleo (texto, blocos, LLM) usa apenas a biblioteca padrão
+# Cliente oficial do Ollama (stack do projeto). Demais componentes do núcleo
+# (texto, blocos, análise) usam apenas a biblioteca padrão.
+dependencies = ["ollama>=0.6"]
 
 [project.optional-dependencies]
 # Captura de áudio e STT local (stack: PyAV + faster-whisper)

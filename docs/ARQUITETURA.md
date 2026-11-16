@@ -15,8 +15,8 @@ cada requisito foi traduzido em código e o que permanece em aberto.
 | Diarização | pyannote.audio | Em uso (`transcription/speakers.py`) — requer `HF_TOKEN` |
 | NLP básico | Python + regex | Em uso (`processing/`) |
 | LLM runtime / modelo | Ollama / Llama | Em uso (`llm/`) |
-| Cliente LLM | ollama-python | **Divergente**: o código usa a API HTTP do Ollama diretamente (ver pendências) |
-| Modelo Llama inicial | Llama 3.2 3B | **Divergente**: padrão atual `llama3` (8B); configurável por ambiente |
+| Cliente LLM | ollama-python | Em uso (`llm/ollama.py`) |
+| Modelo Llama inicial | Llama 3.2 3B | Em uso como padrão (`llama3.2:3b`); comparação com Llama 3.1 8B pendente |
 | Embeddings, banco vetorial, RAG | BGE-M3, Sentence Transformers, Qdrant, RAG próprio | Etapa futura (contrato `retrieval.Retriever` pronto) |
 | Interface | Streamlit | Etapa futura |
 | Avaliação | jiwer, pyannote.metrics, Ragas, Pandas, Jupyter, scikit-learn | Etapa futura (12/26 em diante) |
@@ -38,16 +38,20 @@ cada requisito foi traduzido em código e o que permanece em aberto.
 
 ## Decisões técnicas tomadas
 
-1. **Núcleo só com biblioteca padrão.** As etapas de texto, blocos e LLM não
-   têm dependências externas. Áudio/STT (`.[stt]`) e diarização
-   (`.[diarizacao]`) são extras opcionais com importação tardia. Os testes
-   usam `unittest`.
-2. **Ollama via API HTTP local** (`/api/generate`) em vez de `ollama run` por
-   subprocesso (protótipo). Motivo: saída JSON estruturada (`format: json`),
-   temperatura 0 para reprodutibilidade e erros tratáveis. Continua 100% local.
-3. **Modelo padrão `llama3`** para relevância e insights, por ser o modelo da
-   família Llama já instalado. Configurável por variável de ambiente; não
-   representa a seleção final do modelo médico.
+1. **Dependências mínimas.** O núcleo depende só do `ollama` (cliente
+   oficial). Texto, blocos e análise usam apenas a biblioteca padrão.
+   Áudio/STT (`.[stt]`) e diarização (`.[diarizacao]`) são extras opcionais com
+   importação tardia. Os testes usam `unittest`.
+2. **Ollama via `ollama-python`** (cliente oficial, conforme a stack), em vez
+   de `ollama run` por subprocesso (protótipo). Usa saída JSON estruturada
+   (`format="json"`) e temperatura 0 para reprodutibilidade. Erros do cliente
+   (servidor inacessível, modelo inexistente, timeout) viram `LLMError`, sem
+   alterar o contrato `LLMClient`. Continua 100% local.
+3. **Modelo padrão `llama3.2:3b`** para relevância e insights: é o "modelo
+   Llama inicial" da stack (português oficialmente suportado, menor custo).
+   Configurável por `ASSISTENTE_MODELO_RELEVANCIA` / `ASSISTENTE_MODELO_INSIGHTS`
+   para a comparação prevista com `llama3.1:8b`. O modelo médico
+   especializado não é obrigatório na V1.
 4. **Política de seleção determinística antes do LLM**: palavra-chave
    obrigatória, tamanho mínimo e não reenvio de blocos idênticos. Blocos
    anteriores (janela configurável, padrão 1) acompanham o bloco como
@@ -137,17 +141,31 @@ Fluxo: `AudioSource` (PyAV) → fragmentos → `FasterWhisperTranscriber` →
 | Diarização real com pyannote | Aceite dos termos do modelo no Hugging Face e `HF_TOKEN` (ação do pesquisador) |
 | Testes e ajustes do STT: WER, DER, latência, escolha do tamanho do modelo, calibração da fragmentação | Cronograma 12/26 (jiwer, pyannote.metrics) |
 | Associação falante → papel (médico/paciente) | Interface de usuário (06/27, CSU01) |
-| Alinhar cliente LLM (`ollama-python`) e modelo inicial (`llama3.2:3b`) à stack | Decisão do pesquisador; exige `pip install ollama` e `ollama pull llama3.2:3b` |
+| Comparação experimental `llama3.2:3b` × `llama3.1:8b` (relevância e insights) | Conjunto de consultas simuladas e critérios de avaliação (stack: Ragas + avaliação própria) |
 | Modelo de linguagem especializado em domínio médico | Seleção e verificação de viabilidade local (05/27) |
-| Base de conhecimento médica, indexação e banco vetorial | Escolha de fontes com licença compatível e tecnologia de recuperação (04/27) |
+| Base de conhecimento médica (acervo curado, PCDTs CONITEC/MS) com BGE-M3 + Sentence Transformers + Qdrant | Coleta e curadoria das fontes; implementação na etapa de RAG (04/27) |
 | Léxico de palavras-chave clínicas | Revisão por profissional de saúde (02/27) |
 | Calibração de limiares de blocos e seleção | Testes com cenários simulados (12/26, 08/27) |
 | Interface de usuário não intrusiva | Etapa 06/27 |
 | Avaliação de qualidade dos insights | Validação com especialistas em cenários simulados (08/27) |
 
-## Observação sobre o modelo atual
+## Observações sobre os modelos
 
-Execuções com `llama3` (8B, uso geral) mostraram que o modelo tende a propor
+Execuções com `llama3` (8B, uso geral, padrão anterior) mostraram que o modelo tende a propor
 hipóteses amplas e, sem instrução explícita, a repetir informações do contexto
 anterior como se fossem do bloco atual — motivo da exigência de citação literal
 para relatos. Isso reforça a necessidade da etapa de seleção do modelo médico.
+
+Primeira execução com `llama3.2:3b` (padrão atual, via `ollama-python`) na
+consulta simulada: tempo total de ~77 s, contra ~165 s do `llama3` 8B, com as
+mesmas decisões de relevância. Comportamentos observados no 3B, já
+contidos pelas salvaguardas:
+
+- cita ids de evidência inexistentes ("1", "2"), que são descartados e
+  registrados como aviso (RN08);
+- frequentemente omite o campo `trecho` e coloca a citação literal em
+  `conteudo`. Esse caso é aceito apenas quando o texto existe literalmente no
+  bloco;
+- trata perguntas do médico como "relato". A citação é verdadeira, mas o
+  item não é um relato do paciente. Esse ponto entra na comparação com
+  `llama3.1:8b` e no refinamento do prompt (03/27).

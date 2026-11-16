@@ -11,9 +11,10 @@ Variáveis de ambiente:
   ASSISTENTE_MODELO_DIARIZACAO   pipeline pyannote.audio
   HF_TOKEN                       token Hugging Face (download do modelo pyannote)
 
-Os modelos padrão usam ``llama3`` (família Llama, infraestrutura inicial já
-instalada). A escolha definitiva — em especial do modelo especializado em
-domínio médico para insights — permanece pendente.
+O modelo padrão é ``llama3.2:3b``, o "modelo Llama inicial" definido na stack
+do Projeto de Pesquisa (português oficialmente suportado e menor custo
+computacional). A stack prevê compará-lo com ``llama3.1:8b``; o modelo médico
+especializado não é obrigatório na V1.
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ from .processing import CleaningConfig, SegmentationConfig, SelectionConfig
 from .transcription.speakers import DEFAULT_DIARIZATION_MODEL
 from .transcription.stt import WhisperConfig
 
-DEFAULT_MODEL = "llama3"
+DEFAULT_MODEL = "llama3.2:3b"
 
 
 @dataclass

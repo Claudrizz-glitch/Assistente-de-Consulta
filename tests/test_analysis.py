@@ -91,6 +91,15 @@ class InsightGeneratorTests(unittest.TestCase):
         self.assertNotIn(InsightKind.REPORTED, [i.kind for i in ins.items])
         self.assertEqual(len(ins.warnings), 2)
 
+    def test_literal_content_accepted_as_quote(self):
+        resp = self.response(relatos=[{"conteudo": "falta de ar ao subir escadas"},
+                                      {"conteudo": "falta de ar em repouso"}])
+        ins = InsightGenerator(FakeLLM(resp)).generate(BLOCK, RelevanceDecision(True, "ok"))
+        reported = [i for i in ins.items if i.kind == InsightKind.REPORTED]
+        self.assertEqual([i.content for i in reported], ["falta de ar ao subir escadas"])
+        self.assertEqual(reported[0].references, ("trecho: falta de ar ao subir escadas",))
+        self.assertEqual(len(ins.warnings), 1)
+
     def test_rag_is_contextual(self):
         ev = [Evidence("E1", "Conteúdo fictício", source="base-teste")]
         retriever = StaticRetriever(ev)

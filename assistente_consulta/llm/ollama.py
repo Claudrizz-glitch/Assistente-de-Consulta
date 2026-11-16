@@ -1,17 +1,16 @@
-"""Cliente para o Ollama local (infraestrutura inicial de LLM do projeto).
+"""Cliente para o Ollama local, via ``ollama-python`` (cliente oficial).
 
-Usa a API HTTP do Ollama (``/api/generate``) apenas com a biblioteca padrão.
-Em relação ao protótipo ``chamallm.py`` (que invocava ``ollama run`` via
-subprocesso), a API HTTP permite: saída em JSON estruturado, temperatura
-controlada (respostas mais reprodutíveis) e tratamento de erros explícito.
-O processamento permanece local (padrão ``http://localhost:11434``).
+Stack definida no Projeto de Pesquisa: runtime Ollama, cliente
+``ollama-python``. A saída em JSON estruturado (``format="json"``) e a
+temperatura 0 (respostas mais reprodutíveis, RNF13) são mantidas. O
+processamento permanece local (padrão ``http://localhost:11434``).
+
+Erros do cliente (servidor inacessível, modelo inexistente, resposta
+inválida) são convertidos em ``LLMError``, preservando o contrato de
+``LLMClient`` usado pelos módulos de análise.
 """
 
 from __future__ import annotations
-
-import json
-import urllib.error
-import urllib.request
 
 from .base import LLMError
 
@@ -27,50 +26,39 @@ class OllamaClient:
         temperature: float = 0.0,
         timeout: float = 120.0,
     ):
+        try:
+            import ollama  # noqa: PLC0415
+        except ImportError as exc:
+            raise LLMError("ollama-python não instalado: pip install ollama") from exc
+        self._ollama = ollama
         self.model = model
         self.base_url = base_url.rstrip("/")
         self.temperature = temperature
-        self.timeout = timeout
+        self._client = ollama.Client(host=self.base_url, timeout=timeout)
 
     def generate(self, prompt: str, *, system: str = "", json_output: bool = False) -> str:
-        payload: dict = {
-            "model": self.model,
-            "prompt": prompt,
-            "stream": False,
-            "options": {"temperature": self.temperature},
-        }
-        if system:
-            payload["system"] = system
-        if json_output:
-            payload["format"] = "json"
-        request = urllib.request.Request(
-            f"{self.base_url}/api/generate",
-            data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
-                body = json.loads(response.read().decode("utf-8"))
-        except urllib.error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", errors="replace")
-            raise LLMError(f"Ollama retornou HTTP {exc.code}: {detail}") from exc
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            raise LLMError(
-                f"Não foi possível acessar o Ollama em {self.base_url}: {exc}"
-            ) from exc
-        except json.JSONDecodeError as exc:
-            raise LLMError(f"Resposta inválida do Ollama: {exc}") from exc
-        if "error" in body:
-            raise LLMError(f"Ollama: {body['error']}")
-        return str(body.get("response", ""))
+            response = self._client.generate(
+                model=self.model,
+                prompt=prompt,
+                system=system or None,
+                format="json" if json_output else None,
+                options={"temperature": self.temperature},
+                stream=False,
+            )
+        except self._ollama.ResponseError as exc:
+            raise LLMError(f"Ollama retornou HTTP {exc.status_code}: {exc.error}") from exc
+        except ConnectionError as exc:
+            raise LLMError(f"Não foi possível acessar o Ollama em {self.base_url}: {exc}") from exc
+        except Exception as exc:  # timeouts e erros de transporte do httpx
+            raise LLMError(f"Falha na chamada ao Ollama: {exc}") from exc
+        return str(response.response or "")
 
     def is_available(self) -> bool:
         """Verifica se o servidor responde e se o modelo está instalado."""
         try:
-            with urllib.request.urlopen(f"{self.base_url}/api/tags", timeout=5) as resp:
-                tags = json.loads(resp.read().decode("utf-8"))
-        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError):
+            models = self._client.list().models
+        except Exception:
             return False
-        names = {m.get("name", "") for m in tags.get("models", [])}
+        names = {m.model for m in models}
         return self.model in names or f"{self.model}:latest" in names

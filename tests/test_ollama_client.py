@@ -1,4 +1,5 @@
-"""Testa o cliente Ollama contra um servidor HTTP local simulado (sem rede externa)."""
+"""Testa o cliente Ollama (ollama-python) contra um servidor HTTP local simulado."""
+# Requer o pacote ``ollama`` (dependência do projeto).
 
 import json
 import threading
@@ -21,7 +22,8 @@ class _Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
-        self._send(200, {"models": [{"name": "llama3:latest"}]})
+        # Mesmo formato do /api/tags do Ollama real (campos "name" e "model").
+        self._send(200, {"models": [{"name": "llama3:latest", "model": "llama3:latest"}]})
 
     def do_POST(self):
         payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
