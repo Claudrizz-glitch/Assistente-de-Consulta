@@ -104,6 +104,17 @@ Configuração por variáveis de ambiente: `ASSISTENTE_OLLAMA_URL`,
 `ASSISTENTE_STT_DISPOSITIVO`, `ASSISTENTE_STT_PRECISAO`,
 `ASSISTENTE_MODELO_DIARIZACAO`, `HF_TOKEN`.
 
+### Demonstração no navegador (local)
+
+```bash
+.venv/Scripts/python -m assistente_consulta.web
+```
+
+Abre em http://127.0.0.1:8765. A aba "Executar áudio" envia um arquivo ao
+servidor local, que roda faster-whisper e Ollama na própria máquina e devolve
+as etapas em tempo real. A pasta `site/` também pode ser publicada como site
+estático (só exibe os resultados gravados). Use apenas dados fictícios.
+
 ## Testes
 
 ```bash
