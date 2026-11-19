@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assistente de Consulta — Demonstração</title>
+<meta name="description" content="Demonstração do pipeline do Assistente de Consulta com uma consulta fictícia.">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--fg:#1b2430;--mut:#667085;--line:#e3e6ec;--acc:#0b6bcb;--acc-bg:#e6f0fb;--ok:#117a4a;--ok-bg:#e3f5ec;--warn:#9a5b00;--warn-bg:#fff3dc;--bad:#a4262c;--bad-bg:#fdeaea;--inf:#5b3fb5;--inf-bg:#efeafc}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1319;--card:#171c25;--fg:#e8ecf2;--mut:#98a2b3;--line:#2a313d;--acc:#5aa6f5;--acc-bg:#16293f;--ok:#4cc38a;--ok-bg:#12281f;--warn:#e8b04a;--warn-bg:#2d2412;--bad:#f27b82;--bad-bg:#2f1a1c;--inf:#a994f0;--inf-bg:#241d3d}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:0 16px 64px}
+header{padding:32px 0 8px}
+h1{font-size:1.7rem;margin:0 0 6px}
+.sub{color:var(--mut);margin:0}
+.banner{background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn);border-radius:10px;padding:10px 14px;margin:16px 0;font-size:.93rem}
+nav{position:sticky;top:0;background:var(--bg);padding:10px 0;z-index:5;display:flex;gap:8px;overflow-x:auto;border-bottom:1px solid var(--line)}
+nav button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--fg);padding:8px 14px;border-radius:999px;cursor:pointer;font:inherit;font-size:.9rem}
+nav button[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+section{display:none;padding-top:20px}
+section.on{display:block}
+h2{font-size:1.25rem;margin:0 0 4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:12px 0}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:720px){.cols{grid-template-columns:1fr}}
+audio{width:100%;margin:8px 0}
+.seg{padding:8px 10px;border-radius:8px;border-left:3px solid transparent;margin:4px 0;font-size:.95rem}
+.seg.act{background:var(--acc-bg);border-left-color:var(--acc)}
+.seg small{color:var(--mut);display:block}
+.tag{display:inline-block;font-size:.75rem;padding:2px 9px;border-radius:999px;background:var(--acc-bg);color:var(--acc);margin:2px 4px 2px 0}
+.tag.ok{background:var(--ok-bg);color:var(--ok)}.tag.warn{background:var(--warn-bg);color:var(--warn)}.tag.bad{background:var(--bad-bg);color:var(--bad)}.tag.inf{background:var(--inf-bg);color:var(--inf)}
+.spk{font-weight:600;font-size:.8rem;letter-spacing:.03em}
+.flow{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.flow span{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:.88rem}
+.flow i{color:var(--mut);font-style:normal}
+.item{border-left:3px solid var(--line);padding:6px 12px;margin:8px 0}
+.item.relato{border-color:var(--ok)}.item.inferencia{border-color:var(--inf)}
+.ref{color:var(--mut);font-size:.85rem}
+.muted{color:var(--mut)}
+ul{padding-left:20px;margin:6px 0}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+td,th{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+.sel{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.sel button{border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit;font-size:.9rem}
+.sel button[aria-pressed=true]{border-color:var(--acc);background:var(--acc-bg);color:var(--acc)}
+.disc{background:var(--bad-bg);color:var(--bad);border-radius:8px;padding:10px 12px;font-size:.88rem;margin-top:10px}
+footer{color:var(--mut);font-size:.85rem;margin-top:32px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Assistente de Consulta</h1>
+  <p class="sub">Apoio à decisão clínica com processamento local — demonstração do pipeline do projeto de pesquisa (PIBITI)</p>
+  <div class="banner"><b>Consulta 100% fictícia.</b> Áudio sintético, sem dados reais de pacientes. Esta página <b>reproduz uma execução real gravada</b> do pipeline Python (faster-whisper + Ollama <code>llama3.2:3b</code>, rodando no notebook do pesquisador). Não é um modelo rodando no navegador. O sistema é uma ferramenta de apoio e não faz diagnóstico, prescrição ou conduta.</div>
+</header>
+
+<nav role="tablist" id="tabs">
+  <button role="tab" data-t="visao" aria-selected="true">Visão geral</button>
+  <button role="tab" data-t="stt">1 · Áudio e transcrição</button>
+  <button role="tab" data-t="blocos">2 · Blocos e filtro</button>
+  <button role="tab" data-t="llm">3 · Análise com LLM</button>
+  <button role="tab" data-t="seg">Salvaguardas</button>
+</nav>
+
+<section id="visao" class="on">
+  <h2>Como funciona</h2>
+  <p class="muted">Cada etapa abaixo corresponde a um módulo do repositório. Clique nas abas para ver o resultado real de cada uma.</p>
+  <div class="flow">
+    <span>🎙 Captura</span><i>→</i><span>📝 Transcrição (STT)</span><i>→</i><span>🧹 Limpeza</span><i>→</i><span>🧱 Blocos</span><i>→</i><span>🔎 Filtro</span><i>→</i><span>🤖 LLM local</span><i>→</i><span>📋 Insights rastreáveis</span>
+  </div>
+  <div class="card">
+    <table id="status">
+      <tr><th>Etapa</th><th>Situação</th></tr>
+      <tr><td>Captura de áudio (microfone/arquivo, corte nas pausas)</td><td><span class="tag ok">funcionando</span></td></tr>
+      <tr><td>Transcrição local (faster-whisper)</td><td><span class="tag ok">funcionando</span></td></tr>
+      <tr><td>Limpeza, blocos e filtro de palavras-chave</td><td><span class="tag ok">funcionando</span></td></tr>
+      <tr><td>Análise de relevância e insights (Llama 3.2 3B)</td><td><span class="tag ok">funcionando</span> <span class="tag warn">texto varia a cada execução</span></td></tr>
+      <tr><td>Identificação de quem fala (pyannote)</td><td><span class="tag warn">pronto, falta token do Hugging Face</span></td></tr>
+      <tr><td>Base de conhecimento médica (RAG)</td><td><span class="tag bad">etapa futura (04/27)</span></td></tr>
+      <tr><td>Interface de usuário final</td><td><span class="tag bad">etapa futura (06/27) — esta página é só demonstração</span></td></tr>
+      <tr><td>Métricas de erro (WER/DER)</td><td><span class="tag bad">etapa 12/26</span></td></tr>
+    </table>
+  </div>
+  <div class="card"><b>69 testes automáticos</b> passam (todos com dados fictícios): corte do áudio, limpeza, blocos, filtro, bloqueio de diagnóstico/prescrição/dose, descarte de relato não dito e de fonte inventada.</div>
+</section>
+
+<section id="stt">
+  <h2>1 · Áudio e transcrição local</h2>
+  <p class="muted">Ouça o áudio fictício (duas vozes sintéticas, 69 s). A transcrição produzida pelo STT acompanha o áudio; à direita, o texto original do roteiro para comparação.</p>
+  <div class="card">
+    <audio id="aud" controls src="dados/consulta_simulada.wav"></audio>
+    <div class="cols">
+      <div><b>Transcrição do STT</b> <span class="tag warn">falantes: DESCONHECIDO</span><div id="stt-list"></div></div>
+      <div><b>Referência (roteiro)</b><div id="ref-list"></div></div>
+    </div>
+    <p class="ref">Sem o token do Hugging Face a diarização não roda, por isso o STT não separa médico e paciente. A porcentagem é a confiança do modelo em cada trecho.</p>
+  </div>
+</section>
+
+<section id="blocos">
+  <h2>2 · Limpeza, blocos e filtro</h2>
+  <p class="muted">O texto é limpo ("hum", repetições), agrupado em blocos por pausa e as palavras-chave clínicas são marcadas. Só blocos com conteúdo clínico seguem para o LLM.</p>
+  <div id="blocks"></div>
+</section>
+
+<section id="llm">
+  <h2>3 · Análise com LLM local</h2>
+  <p class="muted">Escolha um bloco selecionado. Cada item é rotulado como <span class="tag ok">relato</span> (dito na consulta, com trecho verificável) ou <span class="tag inf">inferência</span> (hipótese da IA).</p>
+  <div class="sel" id="llm-sel"></div>
+  <div id="llm-out"></div>
+</section>
+
+<section id="seg">
+  <h2>Salvaguardas clínicas</h2>
+  <div class="card"><ul>
+    <li>Não faz diagnóstico, prescrição, dose, exame ou encaminhamento: itens assim são bloqueados antes de chegar ao médico.</li>
+    <li>Separa o que foi <b>relatado</b>, a <b>evidência recuperada</b> e a <b>inferência da IA</b>.</li>
+    <li>Relato sem trecho real da conversa é descartado; referências inventadas também (veja os avisos na aba 3).</li>
+    <li>Declara incertezas e quando não há evidência de base de conhecimento (RAG ainda não implementado).</li>
+    <li>Processamento seletivo e local: conversa sem relevância clínica não é enviada ao LLM.</li>
+  </ul></div>
+</section>
+
+<footer>Repositório: Claudrizz-glitch/Assistente-de-Consulta · Resultados gerados em 11/2026 com dados fictícios.</footer>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const fmt=t=>t.toFixed(1)+'s';
+const esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));
+  document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.t));
+  window.scrollTo({top:0});
+});
+const get=u=>fetch(u).then(r=>r.json());
+Promise.all([get('dados/transcricao_stt.json'),get('dados/consulta_simulada.referencia.json'),get('dados/registro_llama32.json')]).then(([stt,ref,reg])=>{
+  const sl=stt.segmentos, rl=ref.segmentos;
+  $('#stt-list').innerHTML=sl.map((s,i)=>`<div class="seg" id="s${i}"><small>${fmt(s.inicio)}–${fmt(s.fim)} · confiança ${Math.round((s.confianca||0)*100)}%</small>${esc(s.texto)}</div>`).join('');
+  $('#ref-list').innerHTML=rl.map((s,i)=>`<div class="seg" id="r${i}"><small class="spk">${s.interlocutor}</small>${esc(s.texto)}</div>`).join('');
+  const aud=$('#aud');
+  aud.addEventListener('error',()=>{aud.outerHTML='<p class="ref">O áudio sintético não está incluído nesta versão online; a transcrição e a referência abaixo são os resultados reais.</p>';},true);
+  aud.addEventListener('timeupdate',()=>{
+    const t=aud.currentTime;
+    sl.forEach((s,i)=>$('#s'+i).classList.toggle('act',t>=s.inicio&&t<=s.fim));
+    rl.forEach((s,i)=>$('#r'+i).classList.toggle('act',t>=s.inicio&&t<=s.fim));
+  });
+  // blocos
+  $('#blocks').innerHTML=reg.map(r=>{const b=r.block;
+    const kw=Object.entries(b.keywords).map(([k,v])=>v.map(x=>`<span class="tag">${esc(k.replace('_',' '))}: ${esc(x)}</span>`).join('')).join('');
+    const st=r.selected?'<span class="tag ok">selecionado para o LLM</span>':`<span class="tag bad">não encaminhado (${esc(r.skip_reason)})</span>`;
+    return `<div class="card"><b>Bloco ${b.index}</b> <span class="muted">${fmt(b.start)}–${fmt(b.end)} · encerrado por ${esc(b.closed_by)}</span> ${st}<div>${kw||'<span class="muted">sem palavras-chave clínicas</span>'}</div>`+
+      b.segments.map(s=>`<div class="seg"><span class="spk">${esc(s.speaker)}</span> ${esc(s.text)}</div>`).join('')+'</div>';}).join('');
+  // llm
+  const sel=reg.filter(r=>r.selected);
+  $('#llm-sel').innerHTML=sel.map((r,i)=>`<button aria-pressed="${i===0}" data-i="${i}">Bloco ${r.block.index}</button>`).join('');
+  const show=i=>{const r=sel[i],d=r.decision,n=r.insight;
+    $('#llm-out').innerHTML=`<div class="card"><b>Decisão de relevância</b> <span class="tag ok">relevante</span><span class="tag">${esc(d.model)}</span><p>${esc(d.reason)}</p></div>
+    <div class="card"><b>Insights</b>${n.items.map(it=>`<div class="item ${it.kind}"><span class="tag ${it.kind==='relato'?'ok':'inf'}">${it.kind}</span> ${esc(it.content)}${it.references.length?`<div class="ref">${it.references.map(esc).join('<br>')}</div>`:'<div class="ref">sem trecho de apoio — hipótese da IA</div>'}</div>`).join('')}
+    <b>Incertezas</b><ul>${n.uncertainties.map(u=>`<li>${esc(u)}</li>`).join('')}</ul>
+    ${n.insufficient_evidence?'<span class="tag warn">evidência insuficiente</span>':''}</div>
+    <div class="card"><b>Avisos de validação</b> <span class="muted">(o que o sistema descartou)</span><ul>${n.warnings.map(w=>`<li>${esc(w)}</li>`).join('')||'<li>nenhum</li>'}</ul></div>
+    <div class="disc">${esc(n.disclaimer)}</div>`;
+    document.querySelectorAll('#llm-sel button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.i===i));};
+  document.querySelectorAll('#llm-sel button').forEach(b=>b.onclick=()=>show(+b.dataset.i));
+  show(0);
+}).catch(e=>{document.body.insertAdjacentHTML('beforeend','<p style="padding:16px">Erro ao carregar os dados: '+e+'</p>')});
+</script>
+</body>
+</html>

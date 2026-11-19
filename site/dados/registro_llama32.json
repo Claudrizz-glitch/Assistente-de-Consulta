@@ -1,0 +1,270 @@
+[
+  {
+    "block": {
+      "index": 0,
+      "start": 0.0,
+      "end": 5.5,
+      "closed_by": "pausa",
+      "keywords": {},
+      "segments": [
+        {
+          "speaker": "MEDICO",
+          "start": 0.0,
+          "end": 2.0,
+          "text": "Bom dia, pode sentar.",
+          "confidence": null,
+          "uncertain": false
+        },
+        {
+          "speaker": "PACIENTE",
+          "start": 2.3,
+          "end": 4.0,
+          "text": "Bom dia, doutor. o trânsito estava complicado hoje.",
+          "confidence": null,
+          "uncertain": false
+        },
+        {
+          "speaker": "MEDICO",
+          "start": 4.2,
+          "end": 5.5,
+          "text": "Imagino. Tudo bem.",
+          "confidence": null,
+          "uncertain": false
+        }
+      ]
+    },
+    "selected": false,
+    "skip_reason": "sem_palavra_chave",
+    "decision": null,
+    "insight": null
+  },
+  {
+    "block": {
+      "index": 1,
+      "start": 9.0,
+      "end": 22.5,
+      "closed_by": "pausa",
+      "keywords": {
+        "sintomas": [
+          "dor",
+          "febre",
+          "náusea",
+          "dor de cabeça"
+        ],
+        "evolucao_temporal": [
+          "começou"
+        ]
+      },
+      "segments": [
+        {
+          "speaker": "MEDICO",
+          "start": 9.0,
+          "end": 11.0,
+          "text": "Então, o que trouxe o senhor aqui hoje?",
+          "confidence": null,
+          "uncertain": false
+        },
+        {
+          "speaker": "PACIENTE",
+          "start": 11.5,
+          "end": 16.0,
+          "text": "Eu estou com uma dor de cabeça que começou há três dias e não passa.",
+          "confidence": null,
+          "uncertain": false
+        },
+        {
+          "speaker": "PACIENTE",
+          "start": 16.3,
+          "end": 19.0,
+          "text": "e também tenho sentido náusea, principalmente de manhã.",
+          "confidence": null,
+          "uncertain": false
+        },
+        {
+          "speaker": "MEDICO",
+          "start": 19.5,
+          "end": 21.0,
+          "text": "O senhor teve febre?",
+          "confidence": null,
+          "uncertain": false
+        },
+        {
+          "speaker": "PACIENTE",
+          "start": 21.3,
+          "end": 22.5,
+          "text": "Não, febre não.",
+          "confidence": null,
+          "uncertain": false
+        }
+      ]
+    },
+    "selected": true,
+    "skip_reason": null,
+    "decision": {
+      "relevant": true,
+      "reason": "sintomas de febre e dor de cabeça, possíveis indicativos de infecção ou inflamação",
+      "needs_evidence": false,
+      "model": "llama3.2:3b",
+      "error": null
+    },
+    "insight": {
+      "block_index": 1,
+      "items": [
+        {
+          "kind": "relato",
+          "content": "dor de cabeça que começou há três dias e não passa",
+          "references": [
+            "trecho: Eu estou com uma dor de cabeça que começou há três dias e não passa."
+          ]
+        },
+        {
+          "kind": "relato",
+          "content": "náusea, principalmente de manhã",
+          "references": [
+            "trecho: e também tenho sentido náusea, principalmente de manhã."
+          ]
+        },
+        {
+          "kind": "inferencia",
+          "content": "Possível relação entre dor de cabeça e náusea",
+          "references": []
+        },
+        {
+          "kind": "inferencia",
+          "content": "A ausência de febre não exclui outras causas de dor de cabeça",
+          "references": []
+        },
+        {
+          "kind": "inferencia",
+          "content": "A dor de cabeça crônica pode estar relacionada a outros sintomas",
+          "references": []
+        }
+      ],
+      "evidence": [],
+      "uncertainties": [
+        "A causa exata da dor de cabeça e náusea não foi identificada",
+        "A presença de outros sintomas não foi mencionada",
+        "Nenhuma evidência de base de conhecimento foi utilizada; inferências baseiam-se apenas no modelo de linguagem."
+      ],
+      "insufficient_evidence": true,
+      "blocked_items": [],
+      "warnings": [
+        "Relato descartado por não ter trecho verificável no bloco: 'nenhuma febre'",
+        "Referência inexistente descartada: '1'",
+        "Referência inexistente descartada: '2'",
+        "Referência inexistente descartada: '3'"
+      ],
+      "disclaimer": "Conteúdo gerado automaticamente como APOIO à decisão clínica. Não constitui diagnóstico, prescrição ou conduta. Hipóteses da IA exigem avaliação e julgamento do profissional de saúde.",
+      "model": "llama3.2:3b",
+      "error": null
+    }
+  },
+  {
+    "block": {
+      "index": 2,
+      "start": 26.0,
+      "end": 31.0,
+      "closed_by": "pausa",
+      "keywords": {
+        "sinais_vitais": [
+          "pressão",
+          "pressão alta"
+        ],
+        "medicamentos_e_alergias": [
+          "remédio",
+          "medicamento",
+          "alergia"
+        ]
+      },
+      "segments": [
+        {
+          "speaker": "MEDICO",
+          "start": 26.0,
+          "end": 28.0,
+          "text": "Usa algum medicamento contínuo? Tem alergia a algum remédio?",
+          "confidence": null,
+          "uncertain": false
+        },
+        {
+          "speaker": "PACIENTE",
+          "start": 28.5,
+          "end": 31.0,
+          "text": "Tomo remédio para pressão alta. Alergia nenhuma que eu saiba.",
+          "confidence": null,
+          "uncertain": false
+        }
+      ]
+    },
+    "selected": true,
+    "skip_reason": null,
+    "decision": {
+      "relevant": true,
+      "reason": "relacionado a medicamento para pressão alta",
+      "needs_evidence": false,
+      "model": "llama3.2:3b",
+      "error": null
+    },
+    "insight": {
+      "block_index": 2,
+      "items": [
+        {
+          "kind": "inferencia",
+          "content": "Pode ser relacionada à medicação para pressão alta",
+          "references": []
+        },
+        {
+          "kind": "inferencia",
+          "content": "A dor de cabeça pode estar relacionada à pressão arterial",
+          "references": []
+        },
+        {
+          "kind": "inferencia",
+          "content": "A náusea de manhã pode estar relacionada à pressão arterial ou à dor de cabeça",
+          "references": []
+        }
+      ],
+      "evidence": [],
+      "uncertainties": [
+        "A causa exata da dor de cabeça e da náusea não foi identificada",
+        "Não há informações sobre outros sintomas ou histórico médico",
+        "Nenhuma evidência de base de conhecimento foi utilizada; inferências baseiam-se apenas no modelo de linguagem."
+      ],
+      "insufficient_evidence": true,
+      "blocked_items": [],
+      "warnings": [
+        "Relato descartado por não ter trecho verificável no bloco: 'Usa algum medicamento contínuo?'",
+        "Relato descartado por não ter trecho verificável no bloco: 'Tem alergia a algum remédio?'",
+        "Relato descartado por não ter trecho verificável no bloco: 'Tomo remédio para pressão alta'",
+        "Referência inexistente descartada: '1'",
+        "Referência inexistente descartada: '1'",
+        "Referência inexistente descartada: '1'"
+      ],
+      "disclaimer": "Conteúdo gerado automaticamente como APOIO à decisão clínica. Não constitui diagnóstico, prescrição ou conduta. Hipóteses da IA exigem avaliação e julgamento do profissional de saúde.",
+      "model": "llama3.2:3b",
+      "error": null
+    }
+  },
+  {
+    "block": {
+      "index": 3,
+      "start": 36.0,
+      "end": 38.0,
+      "closed_by": "fim_da_transcricao",
+      "keywords": {},
+      "segments": [
+        {
+          "speaker": "MEDICO",
+          "start": 36.0,
+          "end": 38.0,
+          "text": "Certo. Vou aferir agora, pode relaxar o braço.",
+          "confidence": null,
+          "uncertain": false
+        }
+      ]
+    },
+    "selected": false,
+    "skip_reason": "sem_palavra_chave",
+    "decision": null,
+    "insight": null
+  }
+]

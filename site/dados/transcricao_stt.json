@@ -1,0 +1,134 @@
+{
+  "descricao": "Transcrição gerada pelo STT local.",
+  "segmentos": [
+    {
+      "interlocutor": "DESCONHECIDO",
+      "inicio": 0.21,
+      "fim": 2.65,
+      "texto": "Bom dia, pode sentar.",
+      "confianca": 0.694,
+      "incerto": false
+    },
+    {
+      "interlocutor": "DESCONHECIDO",
+      "inicio": 3.39,
+      "fim": 5.51,
+      "texto": "Bom dia, doutor.",
+      "confianca": 0.694,
+      "incerto": false
+    },
+    {
+      "interlocutor": "DESCONHECIDO",
+      "inicio": 6.21,
+      "fim": 9.71,
+      "texto": "Um, o trânsito estava complicado hoje.",
+      "confianca": 0.713,
+      "incerto": false
+    },
+    {
+      "interlocutor": "DESCONHECIDO",
+      "inicio": 10.89,
+      "fim": 11.71,
+      "texto": "Imagino.",
+      "confianca": 0.713,
+      "incerto": false
+    },
+    {
+      "interlocutor": "DESCONHECIDO",
+      "inicio": 12.5,
+      "fim": 13.36,
+      "texto": "Tudo bem.",
+      "confianca": 0.526,
+      "incerto": false
+    },
+    {
+      "interlocutor": "DESCONHECIDO",
+      "inicio": 17.55,
+      "fim": 20.57,
+      "texto": "Então, o que trouxe o Senhor aqui hoje?",
+      "confianca": 0.754,
+      "incerto": false
+    },
+    {
+      "interlocutor": "DESCONHECIDO",
+      "inicio": 22.05,
+      "fim": 24.43,
+      "texto": "Eu estou com uma dor-dor de cabeça.",
+      "confianca": 0.754,
+      "incerto": false
+    },
+    {
+      "interlocutor": "DESCONHECIDO",
+      "inicio": 25.72,
+      "fim": 28.56,
+      "texto": "que começou há três dias e não passa.",
+      "confianca": 0.753,
+      "incerto": false
+    },
+    {
+      "interlocutor": "DESCONHECIDO",
+      "inicio": 29.88,
+      "fim": 34.84,
+      "texto": "É é é, e também tem o sentido náusea, principalmente de manhã.",
+      "confianca": 0.753,
+      "incerto": false
+    },
+    {
+      "interlocutor": "DESCONHECIDO",
+      "inicio": 35.94,
+      "fim": 37.68,
+      "texto": "O senhor teve febre?",
+      "confianca": 0.634,
+      "incerto": false
+    },
+    {
+      "interlocutor": "DESCONHECIDO",
+      "inicio": 38.8,
+      "fim": 40.4,
+      "texto": "Não, febre não.",
+      "confianca": 0.634,
+      "incerto": false
+    },
+    {
+      "interlocutor": "DESCONHECIDO",
+      "inicio": 44.57,
+      "fim": 47.23,
+      "texto": "Usa algum medicamento contínuo.",
+      "confianca": 0.776,
+      "incerto": false
+    },
+    {
+      "interlocutor": "DESCONHECIDO",
+      "inicio": 47.96,
+      "fim": 50.44,
+      "texto": "Tem alergia a algum remédio?",
+      "confianca": 0.755,
+      "incerto": false
+    },
+    {
+      "interlocutor": "DESCONHECIDO",
+      "inicio": 51.52,
+      "fim": 54.02,
+      "texto": "Tomo remédio para pressão alta.",
+      "confianca": 0.755,
+      "incerto": false
+    },
+    {
+      "interlocutor": "DESCONHECIDO",
+      "inicio": 54.77,
+      "fim": 57.27,
+      "texto": "Alergia nenhuma que eu saiba.",
+      "confianca": 0.733,
+      "incerto": false
+    },
+    {
+      "interlocutor": "DESCONHECIDO",
+      "inicio": 63.09,
+      "fim": 68.09,
+      "texto": "Certo. Vou aferir agora, pode relaxar o braço.",
+      "confianca": 0.732,
+      "incerto": false
+    }
+  ],
+  "eventos": []
+}
