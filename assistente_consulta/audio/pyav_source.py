@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import sys
 import threading
-from typing import Iterator
+from typing import Callable, Iterator
 
 import numpy as np
 
@@ -50,6 +50,8 @@ class _ChunkedSource:
     def __init__(self, chunking: ChunkingConfig | None):
         self.chunking = chunking
         self._stop = threading.Event()
+        # Observador opcional das amostras cruas (ex.: medidor de nível).
+        self.on_samples: Callable[[np.ndarray], None] | None = None
 
     def _open(self):  # pragma: no cover - implementado nas subclasses
         raise NotImplementedError
@@ -64,6 +66,8 @@ class _ChunkedSource:
         try:
             try:
                 for samples in _decode(container, self._stop):
+                    if self.on_samples is not None:
+                        self.on_samples(samples)
                     yield from chunker.feed(samples)
             except av.error.FFmpegError as exc:
                 # Dispositivo desconectado durante a captura (CSU02 E1): entrega o

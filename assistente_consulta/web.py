@@ -10,6 +10,10 @@ processado com faster-whisper e Ollama locais, sem serviços externos, e o
 arquivo temporário é apagado ao final. Serve a pasta ``site/`` e expõe:
 
   GET  /api/estado      disponibilidade do Ollama, modelos e diarização
+  GET  /api/dispositivos          microfones disponíveis
+  POST /api/microfone/iniciar     grava do microfone e transcreve ao vivo
+                                  (NDJSON: status, gravando, nivel, segmento)
+  POST /api/microfone/parar       encerra a gravação; o restante é transcrito
   POST /api/processar   corpo = bytes do áudio; resposta em NDJSON (uma linha
                         JSON por evento: status, segmento, evento, bloco, fim)
 
@@ -23,6 +27,7 @@ import argparse
 import json
 import mimetypes
 import os
+import queue
 import tempfile
 import threading
 import time
@@ -35,12 +40,47 @@ from .config import Settings
 from .llm import OllamaClient
 from .pipeline import ConsultationPipeline
 
+SAMPLE_RATE = 16_000  # mesmo valor de audio.base (evita importar numpy aqui)
 SITE_DIR = Path(__file__).resolve().parent.parent / "site"
 MAX_UPLOAD = 200 * 1024 * 1024
 AUDIO_EXT = {".wav", ".mp3", ".m4a", ".ogg", ".flac", ".webm", ".mp4", ".aac"}
 
 _lock = threading.Lock()  # um processamento por vez (CPU/modelo compartilhados)
 _recognizer = None
+_mic = None  # fonte do microfone em gravação, se houver
+MIC_MAX_SECONDS = 15 * 60  # limite de segurança para gravação esquecida aberta
+
+
+class _BackgroundCapture:
+    """Lê o áudio em outra thread, para a captura não esperar o STT."""
+
+    def __init__(self, source):
+        self.source = source
+
+    def chunks(self):
+        fila: queue.Queue = queue.Queue()
+
+        def capturar():
+            try:
+                for chunk in self.source.chunks():
+                    fila.put(chunk)
+                fila.put(None)
+            except Exception as exc:  # dispositivo indisponível/desconectado
+                fila.put(exc)
+
+        thread = threading.Thread(target=capturar, daemon=True)
+        thread.start()
+        try:
+            while (item := fila.get()) is not None:
+                if isinstance(item, Exception):
+                    raise item
+                yield item
+        finally:
+            self.source.close()
+            thread.join(timeout=5)
+
+    def close(self):
+        self.source.close()
 
 
 def _get_recognizer(settings: Settings):
@@ -79,11 +119,129 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write((json.dumps(obj, ensure_ascii=False) + "\n").encode("utf-8"))
         self.wfile.flush()
 
+    def _origem_local(self) -> bool:
+        """Impede que outros sites acionem o microfone ou leiam respostas.
+
+        Confere o ``Host`` (contra DNS rebinding) e, quando o navegador envia,
+        o ``Origin`` (contra requisições vindas de outra página).
+        """
+        port = self.server.server_address[1]
+        hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+        origin = self.headers.get("Origin")
+        return self.headers.get("Host") in hosts and (
+            origin is None or origin in {f"http://{h}" for h in hosts}
+        )
+
+    # --------------------------------------------------------- microfone
+    def _dispositivos(self):
+        try:
+            from .audio.pyav_source import list_input_devices  # noqa: PLC0415
+
+            self._json({"dispositivos": list_input_devices()})
+        except Exception as exc:
+            self._json({"dispositivos": [], "erro": str(exc)})
+
+    def _gravar(self, dispositivo: str):
+        global _mic
+        if not _lock.acquire(blocking=False):
+            return self._json({"erro": "há outro processamento em andamento"}, 409)
+        iniciou = False
+        try:
+            from .audio.pyav_source import MicrophoneSource, list_input_devices  # noqa: PLC0415
+
+            settings = Settings.from_env()
+            if dispositivo and dispositivo not in list_input_devices():
+                return self._json({"erro": "dispositivo não encontrado"}, 400)
+            _mic = MicrophoneSource(dispositivo or None, settings.chunking)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            iniciou = True
+            self._transmitir_microfone(_mic, settings)
+        except (BrokenPipeError, ConnectionError):
+            pass
+        except Exception as exc:
+            if not iniciou:
+                self._json({"erro": f"{type(exc).__name__}: {exc}"}, 500)
+        finally:
+            if _mic is not None:
+                _mic.close()
+            _mic = None
+            _lock.release()
+
+    def _transmitir_microfone(self, source, settings: Settings):
+        t0 = time.perf_counter()
+        escrita = threading.Lock()  # a captura e o STT escrevem em paralelo
+
+        def emit(tipo, **kw):
+            kw["tipo"] = tipo
+            kw["t"] = round(time.perf_counter() - t0, 2)
+            with escrita:
+                self._emit(kw)
+
+        janela = {"amostras": 0, "total": 0, "pico": 0.0}
+
+        def medir(samples):
+            primeira = janela["total"] == 0
+            janela["total"] += len(samples)
+            janela["amostras"] += len(samples)
+            if len(samples):
+                janela["pico"] = max(janela["pico"], float(abs(samples).max()))
+            try:
+                if primeira:
+                    emit("gravando", dispositivo=source.device)
+                if janela["amostras"] >= SAMPLE_RATE // 4:
+                    emit(
+                        "nivel",
+                        pico=round(janela["pico"], 3),
+                        segundos=round(janela["total"] / SAMPLE_RATE, 1),
+                    )
+                    janela["amostras"], janela["pico"] = 0, 0.0
+            except OSError:  # página fechada: não deixar o microfone aberto
+                source.close()
+            if janela["total"] >= MIC_MAX_SECONDS * SAMPLE_RATE:
+                source.close()
+
+        try:
+            from .transcription.streaming import StreamingTranscriptSource  # noqa: PLC0415
+
+            emit("status", msg=f"Carregando o modelo '{settings.stt.model}'... aguarde antes de falar.")
+            recognizer = _get_recognizer(settings)
+            source.on_samples = medir
+            transcritor = StreamingTranscriptSource(
+                _BackgroundCapture(source),
+                recognizer,
+                None,
+                on_event=lambda e: emit("evento", **e.to_dict()),
+            )
+            total = 0
+            for seg in transcritor.segments():
+                total += 1
+                emit(
+                    "segmento",
+                    speaker=seg.speaker,
+                    start=seg.start,
+                    end=seg.end,
+                    text=seg.text,
+                    confidence=seg.confidence,
+                    uncertain=seg.uncertain,
+                )
+            emit("fim", segmentos=total, gravado=round(janela["total"] / SAMPLE_RATE, 1))
+        except (BrokenPipeError, ConnectionError):
+            raise
+        except Exception as exc:
+            emit("erro", msg=f"{type(exc).__name__}: {exc}")
+
     # ---------------------------------------------------------------- GET
     def do_GET(self):
         path = urlparse(self.path).path
+        if not self._origem_local():
+            return self._json({"erro": "origem não permitida"}, 403)
         if path == "/api/estado":
             return self._estado()
+        if path == "/api/dispositivos":
+            return self._dispositivos()
         rel = "index.html" if path in ("", "/") else path.lstrip("/")
         target = (SITE_DIR / rel).resolve()
         if SITE_DIR.resolve() not in target.parents or not target.is_file():
@@ -114,6 +272,15 @@ class Handler(BaseHTTPRequestHandler):
     # --------------------------------------------------------------- POST
     def do_POST(self):
         url = urlparse(self.path)
+        if not self._origem_local():
+            return self._json({"erro": "origem não permitida"}, 403)
+        if url.path == "/api/microfone/iniciar":
+            return self._gravar(parse_qs(url.query).get("dispositivo", [""])[0])
+        if url.path == "/api/microfone/parar":
+            source = _mic
+            if source is not None:
+                source.close()
+            return self._json({"parando": source is not None})
         if url.path != "/api/processar":
             return self._json({"erro": "não encontrado"}, 404)
         query = parse_qs(url.query)

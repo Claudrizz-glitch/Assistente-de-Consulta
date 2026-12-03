@@ -3,9 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Assistente de Consulta — Demonstração</title>
+<title>Assistente de Consulta — Transcrição</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<meta name="description" content="Demonstração do pipeline do Assistente de Consulta com uma consulta fictícia.">
 <style>
 :root{--bg:#f6f7f9;--card:#fff;--fg:#1b2430;--mut:#667085;--line:#e3e6ec;--acc:#0b6bcb;--acc-bg:#e6f0fb;--ok:#117a4a;--ok-bg:#e3f5ec;--warn:#9a5b00;--warn-bg:#fff3dc;--bad:#a4262c;--bad-bg:#fdeaea;--inf:#5b3fb5;--inf-bg:#efeafc}
 @media (prefers-color-scheme:dark){:root{--bg:#0f1319;--card:#171c25;--fg:#e8ecf2;--mut:#98a2b3;--line:#2a313d;--acc:#5aa6f5;--acc-bg:#16293f;--ok:#4cc38a;--ok-bg:#12281f;--warn:#e8b04a;--warn-bg:#2d2412;--bad:#f27b82;--bad-bg:#2f1a1c;--inf:#a994f0;--inf-bg:#241d3d}}
@@ -48,6 +47,10 @@ td,th{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertic
 .disc{background:var(--bad-bg);color:var(--bad);border-radius:8px;padding:10px 12px;font-size:.88rem;margin-top:10px}
 .go{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:10px 18px;font:inherit;cursor:pointer;margin:8px 0}
 .go:disabled{opacity:.5;cursor:not-allowed}
+select{border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:8px;padding:8px;font:inherit;max-width:100%}
+.go.stop{background:var(--bad)}
+.meter{height:10px;background:var(--line);border-radius:6px;overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--ok);transition:width .2s}
 .log{font-size:.85rem;color:var(--mut)}
 footer{color:var(--mut);font-size:.85rem;margin-top:32px}
 </style>
@@ -56,143 +59,39 @@ footer{color:var(--mut);font-size:.85rem;margin-top:32px}
 <div class="wrap">
 <header>
   <h1>Assistente de Consulta</h1>
-  <p class="sub">Apoio à decisão clínica com processamento local — demonstração do pipeline do projeto de pesquisa (PIBITI)</p>
-  <div class="banner"><b>Consulta 100% fictícia.</b> Áudio sintético, sem dados reais de pacientes. Esta página <b>reproduz uma execução real gravada</b> do pipeline Python (faster-whisper + Ollama <code>llama3.2:3b</code>, rodando no notebook do pesquisador). Não é um modelo rodando no navegador. O sistema é uma ferramenta de apoio e não faz diagnóstico, prescrição ou conduta.</div>
+  <p class="sub">Transcrição local de áudio (faster-whisper), sem envio de dados para serviços externos</p>
+  <div class="banner">Ferramenta de desenvolvimento. Use apenas falas fictícias, sem dados reais de pacientes.</div>
 </header>
 
-<nav role="tablist" id="tabs">
-  <button role="tab" data-t="visao" aria-selected="true">Visão geral</button>
-  <button role="tab" data-t="live">▶ Executar áudio</button>
-  <button role="tab" data-t="stt">1 · Áudio e transcrição</button>
-  <button role="tab" data-t="blocos">2 · Blocos e filtro</button>
-  <button role="tab" data-t="llm">3 · Análise com LLM</button>
-  <button role="tab" data-t="seg">Salvaguardas</button>
-</nav>
+<div class="card" id="lv-estado">Verificando servidor local...</div>
 
-<section id="visao" class="on">
-  <h2>Como funciona</h2>
-  <p class="muted">Cada etapa abaixo corresponde a um módulo do repositório. Clique nas abas para ver o resultado real de cada uma.</p>
-  <div class="flow">
-    <span>🎙 Captura</span><i>→</i><span>📝 Transcrição (STT)</span><i>→</i><span>🧹 Limpeza</span><i>→</i><span>🧱 Blocos</span><i>→</i><span>🔎 Filtro</span><i>→</i><span>🤖 LLM local</span><i>→</i><span>📋 Insights rastreáveis</span>
+<div class="card">
+  <b>🎙 Gravar pelo microfone</b>
+  <div class="sel">
+    <select id="mic-dev" aria-label="Microfone"></select>
+    <button id="mic-start" class="go" type="button" disabled>● Iniciar gravação</button>
+    <button id="mic-stop" class="go stop" type="button" disabled>■ Parar</button>
   </div>
-  <div class="card">
-    <table id="status">
-      <tr><th>Etapa</th><th>Situação</th></tr>
-      <tr><td>Captura de áudio (microfone/arquivo, corte nas pausas)</td><td><span class="tag ok">funcionando</span></td></tr>
-      <tr><td>Transcrição local (faster-whisper)</td><td><span class="tag ok">funcionando</span></td></tr>
-      <tr><td>Limpeza, blocos e filtro de palavras-chave</td><td><span class="tag ok">funcionando</span></td></tr>
-      <tr><td>Análise de relevância e insights (Llama 3.2 3B)</td><td><span class="tag ok">funcionando</span> <span class="tag warn">texto varia a cada execução</span></td></tr>
-      <tr><td>Identificação de quem fala (pyannote)</td><td><span class="tag warn">pronto, falta token do Hugging Face</span></td></tr>
-      <tr><td>Base de conhecimento médica (RAG)</td><td><span class="tag bad">etapa futura (04/27)</span></td></tr>
-      <tr><td>Interface de usuário final</td><td><span class="tag bad">etapa futura (06/27) — esta página é só demonstração</span></td></tr>
-      <tr><td>Métricas de erro (WER/DER)</td><td><span class="tag bad">etapa 12/26</span></td></tr>
-    </table>
-  </div>
-  <div class="card"><b>69 testes automáticos</b> passam (todos com dados fictícios): corte do áudio, limpeza, blocos, filtro, bloqueio de diagnóstico/prescrição/dose, descarte de relato não dito e de fonte inventada.</div>
-</section>
-
-<section id="live">
-  <h2>Executar um áudio no sistema</h2>
-  <p class="muted">Envie um áudio (ou use o de exemplo) e acompanhe o sistema trabalhando: transcrição local, blocos, filtro e análise com o LLM. Funciona quando o servidor local está rodando no seu computador.</p>
-  <div class="card" id="lv-estado">Verificando servidor local...</div>
-  <div class="card">
-    <div class="sel">
-      <input type="file" id="lv-file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac">
-      <button id="lv-ex" type="button">Usar áudio de exemplo (fictício)</button>
-    </div>
-    <label><input type="checkbox" id="lv-llm" checked> Analisar com o LLM local (mais lento, 1–2 min)</label>
-    <audio id="lv-aud" controls></audio>
-    <button id="lv-run" class="go" type="button" disabled>▶ Processar áudio</button>
-    <div id="lv-status" class="ref" aria-live="polite"></div>
-  </div>
-  <div class="cols">
-    <div><b>Transcrição (chega conforme o STT termina cada trecho)</b><div id="lv-seg"></div></div>
-    <div><b>Blocos e análise</b><div id="lv-blk"></div></div>
-  </div>
-</section>
-
-<section id="stt">
-  <h2>1 · Áudio e transcrição local</h2>
-  <p class="muted">Ouça o áudio fictício (duas vozes sintéticas, 69 s). A transcrição produzida pelo STT acompanha o áudio; à direita, o texto original do roteiro para comparação.</p>
-  <div class="card">
-    <audio id="aud" controls src="dados/consulta_simulada.wav"></audio>
-    <div class="cols">
-      <div><b>Transcrição do STT</b> <span class="tag warn">falantes: DESCONHECIDO</span><div id="stt-list"></div></div>
-      <div><b>Referência (roteiro)</b><div id="ref-list"></div></div>
-    </div>
-    <p class="ref">Sem o token do Hugging Face a diarização não roda, por isso o STT não separa médico e paciente. A porcentagem é a confiança do modelo em cada trecho.</p>
-  </div>
-</section>
-
-<section id="blocos">
-  <h2>2 · Limpeza, blocos e filtro</h2>
-  <p class="muted">O texto é limpo ("hum", repetições), agrupado em blocos por pausa e as palavras-chave clínicas são marcadas. Só blocos com conteúdo clínico seguem para o LLM.</p>
-  <div id="blocks"></div>
-</section>
-
-<section id="llm">
-  <h2>3 · Análise com LLM local</h2>
-  <p class="muted">Escolha um bloco selecionado. Cada item é rotulado como <span class="tag ok">relato</span> (dito na consulta, com trecho verificável) ou <span class="tag inf">inferência</span> (hipótese da IA).</p>
-  <div class="sel" id="llm-sel"></div>
-  <div id="llm-out"></div>
-</section>
-
-<section id="seg">
-  <h2>Salvaguardas clínicas</h2>
-  <div class="card"><ul>
-    <li>Não faz diagnóstico, prescrição, dose, exame ou encaminhamento: itens assim são bloqueados antes de chegar ao médico.</li>
-    <li>Separa o que foi <b>relatado</b>, a <b>evidência recuperada</b> e a <b>inferência da IA</b>.</li>
-    <li>Relato sem trecho real da conversa é descartado; referências inventadas também (veja os avisos na aba 3).</li>
-    <li>Declara incertezas e quando não há evidência de base de conhecimento (RAG ainda não implementado).</li>
-    <li>Processamento seletivo e local: conversa sem relevância clínica não é enviada ao LLM.</li>
-  </ul></div>
-</section>
-
-<footer>Repositório: Claudrizz-glitch/Assistente-de-Consulta · Resultados gerados em 11/2026 com dados fictícios.</footer>
+  <div class="meter" aria-hidden="true"><i id="mic-level"></i></div>
+  <div id="mic-status" class="ref" aria-live="polite"></div>
+  <p class="ref">Fale com pausas. O texto chega por trechos de 5 a 20 s. Ao parar, o que faltava é transcrito. O áudio não é salvo.</p>
+  <b>Transcrição do microfone</b>
+  <div id="mic-seg"></div>
 </div>
 
-<script>
-const $=s=>document.querySelector(s);
-const fmt=t=>t.toFixed(1)+'s';
-const esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
-  document.querySelectorAll('#tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));
-  document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.t));
-  window.scrollTo({top:0});
-});
-const get=u=>fetch(u).then(r=>r.json());
-Promise.all([get('dados/transcricao_stt.json'),get('dados/consulta_simulada.referencia.json'),get('dados/registro_llama32.json')]).then(([stt,ref,reg])=>{
-  const sl=stt.segmentos, rl=ref.segmentos;
-  $('#stt-list').innerHTML=sl.map((s,i)=>`<div class="seg" id="s${i}"><small>${fmt(s.inicio)}–${fmt(s.fim)} · confiança ${Math.round((s.confianca||0)*100)}%</small>${esc(s.texto)}</div>`).join('');
-  $('#ref-list').innerHTML=rl.map((s,i)=>`<div class="seg" id="r${i}"><small class="spk">${s.interlocutor}</small>${esc(s.texto)}</div>`).join('');
-  const aud=$('#aud');
-  aud.addEventListener('error',()=>{aud.outerHTML='<p class="ref">O áudio sintético não está incluído nesta versão online; a transcrição e a referência abaixo são os resultados reais.</p>';},true);
-  aud.addEventListener('timeupdate',()=>{
-    const t=aud.currentTime;
-    sl.forEach((s,i)=>$('#s'+i).classList.toggle('act',t>=s.inicio&&t<=s.fim));
-    rl.forEach((s,i)=>$('#r'+i).classList.toggle('act',t>=s.inicio&&t<=s.fim));
-  });
-  // blocos
-  $('#blocks').innerHTML=reg.map(r=>{const b=r.block;
-    const kw=Object.entries(b.keywords).map(([k,v])=>v.map(x=>`<span class="tag">${esc(k.replace('_',' '))}: ${esc(x)}</span>`).join('')).join('');
-    const st=r.selected?'<span class="tag ok">selecionado para o LLM</span>':`<span class="tag bad">não encaminhado (${esc(r.skip_reason)})</span>`;
-    return `<div class="card"><b>Bloco ${b.index}</b> <span class="muted">${fmt(b.start)}–${fmt(b.end)} · encerrado por ${esc(b.closed_by)}</span> ${st}<div>${kw||'<span class="muted">sem palavras-chave clínicas</span>'}</div>`+
-      b.segments.map(s=>`<div class="seg"><span class="spk">${esc(s.speaker)}</span> ${esc(s.text)}</div>`).join('')+'</div>';}).join('');
-  // llm
-  const sel=reg.filter(r=>r.selected);
-  $('#llm-sel').innerHTML=sel.map((r,i)=>`<button aria-pressed="${i===0}" data-i="${i}">Bloco ${r.block.index}</button>`).join('');
-  const show=i=>{const r=sel[i],d=r.decision,n=r.insight;
-    $('#llm-out').innerHTML=`<div class="card"><b>Decisão de relevância</b> <span class="tag ok">relevante</span><span class="tag">${esc(d.model)}</span><p>${esc(d.reason)}</p></div>
-    <div class="card"><b>Insights</b>${n.items.map(it=>`<div class="item ${it.kind}"><span class="tag ${it.kind==='relato'?'ok':'inf'}">${it.kind}</span> ${esc(it.content)}${it.references.length?`<div class="ref">${it.references.map(esc).join('<br>')}</div>`:'<div class="ref">sem trecho de apoio — hipótese da IA</div>'}</div>`).join('')}
-    <b>Incertezas</b><ul>${n.uncertainties.map(u=>`<li>${esc(u)}</li>`).join('')}</ul>
-    ${n.insufficient_evidence?'<span class="tag warn">evidência insuficiente</span>':''}</div>
-    <div class="card"><b>Avisos de validação</b> <span class="muted">(o que o sistema descartou)</span><ul>${n.warnings.map(w=>`<li>${esc(w)}</li>`).join('')||'<li>nenhum</li>'}</ul></div>
-    <div class="disc">${esc(n.disclaimer)}</div>`;
-    document.querySelectorAll('#llm-sel button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.i===i));};
-  document.querySelectorAll('#llm-sel button').forEach(b=>b.onclick=()=>show(+b.dataset.i));
-  show(0);
-}).catch(e=>{document.body.insertAdjacentHTML('beforeend','<p style="padding:16px">Erro ao carregar os dados: '+e+'</p>')});
-</script>
+<div class="card">
+  <b>📁 Enviar um arquivo de áudio</b>
+  <div class="sel">
+    <input type="file" id="lv-file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac">
+  </div>
+  <audio id="lv-aud" controls></audio>
+  <button id="lv-run" class="go" type="button" disabled>▶ Transcrever áudio</button>
+  <div id="lv-status" class="ref" aria-live="polite"></div>
+  <b>Transcrição do arquivo</b>
+  <div id="lv-seg"></div>
+</div>
+</div>
+
 <script>
 (()=>{
   const $=s=>document.querySelector(s);
@@ -201,56 +100,67 @@ Promise.all([get('dados/transcricao_stt.json'),get('dados/consulta_simulada.refe
   let blob=null,nome='audio.wav',online=false,segs=[];
   const aud=$('#lv-aud'),run=$('#lv-run');
   const refresh=()=>{run.disabled=!(online&&blob)};
+  async function ndjson(resp,handle){
+    if(!resp.ok){const j=await resp.json().catch(()=>({}));throw new Error(j.erro||resp.status)}
+    const rd=resp.body.getReader(),dec=new TextDecoder();let buf='';
+    for(;;){const {done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
+      let i;while((i=buf.indexOf('\n'))>=0){const l=buf.slice(0,i).trim();buf=buf.slice(i+1);if(l)handle(JSON.parse(l))}}
+  }
+  // ---------- microfone (a captura é feita pelo servidor local)
+  const mStart=$('#mic-start'),mStop=$('#mic-stop'),mSt=$('#mic-status');
+  const micIdle=()=>{mStart.disabled=!online||!$('#mic-dev').value;mStop.disabled=true;$('#mic-level').style.width='0'};
+  const loadDevices=()=>fetch('/api/dispositivos').then(r=>r.json()).then(j=>{
+    $('#mic-dev').innerHTML=j.dispositivos.map(d=>`<option>${esc(d)}</option>`).join('');
+    if(!j.dispositivos.length)mSt.textContent='Nenhum microfone encontrado. '+(j.erro||'');
+    micIdle();
+  });
+  mStop.onclick=()=>{mStop.disabled=true;mSt.textContent='Parando: transcrevendo o áudio restante...';fetch('/api/microfone/parar',{method:'POST'})};
+  mStart.onclick=async()=>{
+    mStart.disabled=true;mStop.disabled=false;run.disabled=true;aud.pause();
+    $('#mic-seg').innerHTML='';mSt.textContent='Preparando...';
+    let heard=false,secs=0;
+    try{
+      await ndjson(await fetch('/api/microfone/iniciar?dispositivo='+encodeURIComponent($('#mic-dev').value),{method:'POST'}),e=>{
+        const stopping=mStop.disabled;
+        if(e.tipo==='status')mSt.textContent=e.msg;
+        else if(e.tipo==='gravando')mSt.textContent='● Gravando. Pode falar.';
+        else if(e.tipo==='nivel'){secs=e.segundos;heard=heard||e.pico>0.02;$('#mic-level').style.width=Math.min(100,Math.sqrt(e.pico)*100)+'%';
+          if(!stopping)mSt.textContent=`● Gravando há ${Math.round(secs)}s`+(!heard&&secs>5?' (quase nenhum som: confira o microfone escolhido)':'')}
+        else if(e.tipo==='segmento')$('#mic-seg').insertAdjacentHTML('beforeend',`<div class="seg"><small>${fmt(e.start)}–${fmt(e.end)} · confiança ${Math.round(e.confidence*100)}%${e.uncertain?' · <span class="tag warn">incerto</span>':''}</small>${esc(e.text)}</div>`);
+        else if(e.tipo==='fim')mSt.textContent=`Concluído: ${e.gravado}s gravados, ${e.segmentos} trecho(s) transcrito(s).`;
+        else if(e.tipo==='erro')mSt.innerHTML=`<span class="tag bad">Erro: ${esc(e.msg)}</span>`;
+      });
+      micIdle();
+    }catch(err){micIdle();mSt.innerHTML=`<span class="tag bad">Falha: ${esc(err.message||err)}</span>`}
+    refresh();
+  };
+
   fetch('/api/estado').then(r=>r.json()).then(e=>{
     online=!!e.servidor_local;
-    $('#lv-estado').innerHTML=`<span class="tag ok">servidor local conectado</span><span class="tag ${e.ollama?'ok':'warn'}">Ollama ${e.ollama?'disponível ('+esc(e.modelo_llm)+')':'indisponível'}</span><span class="tag">STT: ${esc(e.modelo_stt)}</span><span class="tag ${e.diarizacao?'ok':'warn'}">${e.diarizacao?'diarização ativa':'sem diarização (sem HF_TOKEN)'}</span>`;
-    if(!e.ollama){$('#lv-llm').checked=false}
+    loadDevices();
+    $('#lv-estado').innerHTML=`<span class="tag ok">servidor local conectado</span><span class="tag">STT: ${esc(e.modelo_stt)}</span>`;
     refresh();
   }).catch(()=>{
-    $('#lv-estado').innerHTML='<span class="tag bad">servidor local não encontrado</span> Esta página precisa do servidor Python do projeto. No computador, na pasta do projeto, rode:<br><code>.venv\\Scripts\\python.exe -m assistente_consulta.web</code><br>e abra <code>http://127.0.0.1:8765</code>. A versão hospedada só exibe as abas de resultados gravados.';
+    $('#lv-estado').innerHTML='<span class="tag bad">servidor local não encontrado</span> Na pasta do projeto, rode:<br><code>.venv\\Scripts\\python.exe -m assistente_consulta.web</code><br>e abra <code>http://127.0.0.1:8765</code>.';
   });
-  const setBlob=(b,n)=>{blob=b;nome=n;aud.src=URL.createObjectURL(b);$('#lv-status').textContent='Áudio carregado: '+n;refresh()};
-  $('#lv-file').onchange=e=>{const f=e.target.files[0];if(f)setBlob(f,f.name)};
-  $('#lv-ex').onclick=()=>fetch('dados/consulta_simulada.wav').then(r=>{if(!r.ok)throw 0;return r.blob()}).then(b=>setBlob(b,'consulta_simulada.wav')).catch(()=>{$('#lv-status').textContent='Áudio de exemplo indisponível nesta versão; envie um arquivo.'});
+
+  // ---------- arquivo
+  $('#lv-file').onchange=e=>{const f=e.target.files[0];if(f){blob=f;nome=f.name;aud.src=URL.createObjectURL(f);$('#lv-status').textContent='Áudio carregado: '+f.name;refresh()}};
   aud.addEventListener('timeupdate',()=>{const t=aud.currentTime;segs.forEach(s=>s.el.classList.toggle('act',t>=s.start&&t<=s.end))});
-
-  const result=r=>{const b=r.block;
-    const kw=Object.entries(b.keywords).map(([k,v])=>v.map(x=>`<span class="tag">${esc(k.replace('_',' '))}: ${esc(x)}</span>`).join('')).join('');
-    let h=`<div class="card"><b>Bloco ${b.index}</b> <span class="muted">${fmt(b.start)}–${fmt(b.end)} · ${esc(b.closed_by)}</span> `+
-      (r.selected?'<span class="tag ok">selecionado para o LLM</span>':`<span class="tag bad">não encaminhado (${esc(r.skip_reason)})</span>`)+
-      `<div>${kw}</div>`+b.segments.map(s=>`<div class="seg"><span class="spk">${esc(s.speaker)}</span> ${esc(s.text)}</div>`).join('');
-    if(r.selected&&!r.decision)h+='<p class="ref">LLM desativado: bloco apenas selecionado.</p>';
-    if(r.decision){const d=r.decision;h+=`<p><b>Relevância:</b> <span class="tag ${d.relevant?'ok':'warn'}">${d.relevant?'relevante':'não relevante'}</span> ${esc(d.reason)}${d.error?' <span class="tag bad">'+esc(d.error)+'</span>':''}</p>`}
-    const n=r.insight;
-    if(n){ if(n.error)h+=`<p class="tag bad">Insight não gerado: ${esc(n.error)}</p>`; else{
-      h+=n.items.map(it=>`<div class="item ${it.kind}"><span class="tag ${it.kind==='relato'?'ok':'inf'}">${it.kind}</span> ${esc(it.content)}${it.references.length?`<div class="ref">${it.references.map(esc).join('<br>')}</div>`:'<div class="ref">sem trecho de apoio — hipótese da IA</div>'}</div>`).join('');
-      if(n.uncertainties.length)h+=`<b>Incertezas</b><ul>${n.uncertainties.map(u=>`<li>${esc(u)}</li>`).join('')}</ul>`;
-      if(n.blocked_items.length)h+=`<p class="tag bad">${n.blocked_items.length} item(ns) bloqueado(s) pelas salvaguardas clínicas</p>`;
-      if(n.warnings.length)h+=`<b>Avisos de validação</b><ul>${n.warnings.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`;
-      h+=`<div class="disc">${esc(n.disclaimer)}</div>`;}}
-    return h+'</div>'};
-
   run.onclick=async()=>{
-    segs=[];$('#lv-seg').innerHTML='';$('#lv-blk').innerHTML='';
+    segs=[];$('#lv-seg').innerHTML='';
     const st=$('#lv-status');run.disabled=true;
     aud.currentTime=0;aud.play().catch(()=>{});
     try{
-      const resp=await fetch('/api/processar?llm='+($('#lv-llm').checked?1:0)+'&nome='+encodeURIComponent(nome),{method:'POST',body:blob});
-      if(!resp.ok){const j=await resp.json().catch(()=>({}));throw new Error(j.erro||resp.status)}
-      const rd=resp.body.getReader(),dec=new TextDecoder();let buf='';
-      const handle=e=>{
+      await ndjson(await fetch('/api/processar?llm=0&nome='+encodeURIComponent(nome),{method:'POST',body:blob}),e=>{
         if(e.tipo==='status')st.textContent=`[${e.t}s] ${e.msg}`;
         else if(e.tipo==='aviso')st.insertAdjacentHTML('beforeend',`<div class="log">⚠ ${esc(e.msg)}</div>`);
-        else if(e.tipo==='evento')st.insertAdjacentHTML('beforeend',`<div class="log">• ${esc(e.kind)} ${fmt(e.start)}–${fmt(e.end)}: ${esc(e.detail)}</div>`);
         else if(e.tipo==='segmento'){const el=document.createElement('div');el.className='seg';
-          el.innerHTML=`<small>${fmt(e.start)}–${fmt(e.end)} · ${esc(e.speaker)}${e.confidence!=null?' · confiança '+Math.round(e.confidence*100)+'%':''} · pronto em ${e.t}s</small>${esc(e.text)}`;
+          el.innerHTML=`<small>${fmt(e.start)}–${fmt(e.end)}${e.confidence!=null?' · confiança '+Math.round(e.confidence*100)+'%':''} · pronto em ${e.t}s</small>${esc(e.text)}`;
           $('#lv-seg').appendChild(el);segs.push({el,start:e.start,end:e.end});}
-        else if(e.tipo==='bloco')$('#lv-blk').insertAdjacentHTML('beforeend',result(e.resultado));
-        else if(e.tipo==='fim')st.insertAdjacentHTML('afterbegin',`<div><b>Concluído em ${e.t}s</b> — ${e.blocos} blocos${e.llm?'':' (sem LLM)'}.</div>`);
+        else if(e.tipo==='fim')st.insertAdjacentHTML('afterbegin',`<div><b>Concluído em ${e.t}s</b></div>`);
         else if(e.tipo==='erro')st.insertAdjacentHTML('beforeend',`<div class="tag bad">Erro: ${esc(e.msg)}</div>`);
-      };
-      for(;;){const {done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
-        let i;while((i=buf.indexOf('\n'))>=0){const l=buf.slice(0,i).trim();buf=buf.slice(i+1);if(l)handle(JSON.parse(l))}}
+      });
     }catch(err){st.insertAdjacentHTML('beforeend',`<div class="tag bad">Falha: ${esc(err.message||err)}</div>`)}
     refresh();
   };

@@ -110,10 +110,12 @@ Configuração por variáveis de ambiente: `ASSISTENTE_OLLAMA_URL`,
 .venv/Scripts/python -m assistente_consulta.web
 ```
 
-Abre em http://127.0.0.1:8765. A aba "Executar áudio" envia um arquivo ao
+Abre em http://127.0.0.1:8765. Na mesma aba, **Gravar pelo microfone** usa o
+módulo de captura do projeto e mostra o nível do som e a transcrição ao vivo
+(sem LLM; o áudio não é salvo). A aba "Executar áudio" envia um arquivo ao
 servidor local, que roda faster-whisper e Ollama na própria máquina e devolve
-as etapas em tempo real. A pasta `site/` também pode ser publicada como site
-estático (só exibe os resultados gravados). Use apenas dados fictícios.
+as etapas em tempo real. Sem o servidor local (por exemplo, na página publicada), a página
+apenas orienta como iniciá-lo. Use apenas dados fictícios.
 
 ## Testes
 
