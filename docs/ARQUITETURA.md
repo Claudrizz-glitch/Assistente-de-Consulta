@@ -16,7 +16,7 @@ cada requisito foi traduzido em código e o que permanece em aberto.
 | NLP básico | Python + regex | Em uso (`processing/`) |
 | LLM runtime / modelo | Ollama / Llama | Em uso (`llm/`) |
 | Cliente LLM | ollama-python | Em uso (`llm/ollama.py`) |
-| Modelo Llama inicial | Llama 3.2 3B | Em uso como padrão (`llama3.2:3b`); comparação com Llama 3.1 8B pendente |
+| Modelo Llama inicial | Llama 3.2 3B | Em uso como padrão (`llama3.2:3b`) |
 | Embeddings, banco vetorial, RAG | BGE-M3, Sentence Transformers, Qdrant, RAG próprio | Etapa futura (contrato `retrieval.Retriever` pronto) |
 | Interface | Streamlit | Etapa futura |
 | Avaliação | jiwer, pyannote.metrics, Ragas, Pandas, Jupyter, scikit-learn | Etapa futura (12/26 em diante) |
@@ -49,9 +49,8 @@ cada requisito foi traduzido em código e o que permanece em aberto.
    alterar o contrato `LLMClient`. Continua 100% local.
 3. **Modelo padrão `llama3.2:3b`** para relevância e insights: é o "modelo
    Llama inicial" da stack (português oficialmente suportado, menor custo).
-   Configurável por `ASSISTENTE_MODELO_RELEVANCIA` / `ASSISTENTE_MODELO_INSIGHTS`
-   para a comparação prevista com `llama3.1:8b`. O modelo médico
-   especializado não é obrigatório na V1.
+   Configurável por `ASSISTENTE_MODELO_RELEVANCIA` / `ASSISTENTE_MODELO_INSIGHTS`.
+   O modelo médico especializado não é obrigatório na V1.
 4. **Política de seleção determinística antes do LLM**: palavra-chave
    obrigatória, tamanho mínimo e não reenvio de blocos idênticos. Blocos
    anteriores (janela configurável, padrão 1) acompanham o bloco como
@@ -141,7 +140,6 @@ Fluxo: `AudioSource` (PyAV) → fragmentos → `FasterWhisperTranscriber` →
 | Diarização real com pyannote | Aceite dos termos do modelo no Hugging Face e `HF_TOKEN` (ação do pesquisador) |
 | Testes e ajustes do STT: WER, DER, latência, escolha do tamanho do modelo, calibração da fragmentação | Cronograma 12/26 (jiwer, pyannote.metrics) |
 | Associação falante → papel (médico/paciente) | Interface de usuário (06/27, CSU01) |
-| Comparação experimental `llama3.2:3b` × `llama3.1:8b` (relevância e insights) | Conjunto de consultas simuladas e critérios de avaliação (stack: Ragas + avaliação própria) |
 | Modelo de linguagem especializado em domínio médico | Seleção e verificação de viabilidade local (05/27) |
 | Base de conhecimento médica (acervo curado, PCDTs CONITEC/MS) com BGE-M3 + Sentence Transformers + Qdrant | Coleta e curadoria das fontes; implementação na etapa de RAG (04/27) |
 | Léxico de palavras-chave clínicas | Revisão por profissional de saúde (02/27) |
@@ -167,5 +165,5 @@ contidos pelas salvaguardas:
   `conteudo`. Esse caso é aceito apenas quando o texto existe literalmente no
   bloco;
 - trata perguntas do médico como "relato". A citação é verdadeira, mas o
-  item não é um relato do paciente. Esse ponto entra na comparação com
-  `llama3.1:8b` e no refinamento do prompt (03/27).
+  item não é um relato do paciente. Esse ponto entra no refinamento do
+  prompt (03/27).

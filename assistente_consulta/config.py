@@ -13,8 +13,7 @@ Variáveis de ambiente:
 
 O modelo padrão é ``llama3.2:3b``, o "modelo Llama inicial" definido na stack
 do Projeto de Pesquisa (português oficialmente suportado e menor custo
-computacional). A stack prevê compará-lo com ``llama3.1:8b``; o modelo médico
-especializado não é obrigatório na V1.
+computacional). O modelo médico especializado não é obrigatório na V1.
 """
 
 from __future__ import annotations
