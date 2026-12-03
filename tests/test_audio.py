@@ -1,10 +1,14 @@
 """Testes da captura/fragmentação de áudio. Requerem numpy (e PyAV para arquivos)."""
 
+import contextlib
 import importlib.util
+import io
+import signal
 import tempfile
 import unittest
 import wave
 from pathlib import Path
+from unittest import mock
 
 HAS_NUMPY = importlib.util.find_spec("numpy") is not None
 HAS_AV = importlib.util.find_spec("av") is not None
@@ -113,6 +117,35 @@ class FileAudioSourceTests(unittest.TestCase):
 
         with self.assertRaises(AudioCaptureError):
             list(FileAudioSource("nao_existe.wav").chunks())
+
+
+@unittest.skipUnless(HAS_NUMPY and HAS_AV, "numpy/PyAV não instalados")
+class CtrlCTests(unittest.TestCase):
+    def test_first_ctrl_c_keeps_buffered_audio(self):
+        """Regressão: Ctrl+C descartava o áudio ainda não fragmentado."""
+        from assistente_consulta.audio import pyav_source
+        from assistente_consulta.cli import _graceful_interrupt
+
+        def microfone_falso(container, stop=None):
+            for second in range(10):
+                if stop.is_set():
+                    return
+                yield tone(1)
+                if second == 2:  # usuário aperta Ctrl+C após 3 s de fala
+                    signal.raise_signal(signal.SIGINT)
+
+        class Fonte(pyav_source.FileAudioSource):
+            def _open(self):
+                return mock.Mock()
+
+        source = Fonte("ignorado")
+        previous = signal.getsignal(signal.SIGINT)
+        with mock.patch.object(pyav_source, "_decode", microfone_falso):
+            with contextlib.redirect_stderr(io.StringIO()), _graceful_interrupt(source):
+                chunks = list(source.chunks())
+        self.assertEqual(len(chunks), 1)
+        self.assertAlmostEqual(chunks[0].duration, 3.0, delta=0.01)
+        self.assertIs(signal.getsignal(signal.SIGINT), previous)
 
 
 if __name__ == "__main__":

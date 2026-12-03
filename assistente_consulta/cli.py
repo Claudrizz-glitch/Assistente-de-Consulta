@@ -16,7 +16,9 @@ usuário para o profissional de saúde está prevista para 06/27.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
+import signal
 import sys
 from pathlib import Path
 
@@ -86,16 +88,44 @@ def main(argv: list[str] | None = None) -> int:
         source = live
 
     try:
-        if args.somente_transcricao:
-            for seg in source.segments():
-                _print_segment(seg)
-            return _finish_transcription(args, live)
-        return _run_pipeline(args, settings, source, live)
+        with _graceful_interrupt(live):
+            if args.somente_transcricao:
+                for seg in source.segments():
+                    _print_segment(seg)
+                return _finish_transcription(args, live)
+            return _run_pipeline(args, settings, source, live)
     except KeyboardInterrupt:
         print("\nCaptura encerrada pelo usuário.", file=sys.stderr)
         if live is not None:
             live.close()
         return _finish_transcription(args, live)
+
+
+@contextlib.contextmanager
+def _graceful_interrupt(live):
+    """No áudio ao vivo, o 1º Ctrl+C só encerra a captura.
+
+    Assim o trecho ainda no buffer é transcrito e processado antes de sair.
+    Um 2º Ctrl+C aborta imediatamente (comportamento padrão).
+    """
+    if live is None:
+        yield
+        return
+
+    def handler(signum, frame):
+        signal.signal(signal.SIGINT, signal.default_int_handler)
+        print(
+            "\nEncerrando a captura e processando o áudio restante "
+            "(Ctrl+C novamente para abortar)...",
+            file=sys.stderr,
+        )
+        live.close()
+
+    previous = signal.signal(signal.SIGINT, handler)
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGINT, previous)
 
 
 def _build_live_source(args, settings: Settings):
