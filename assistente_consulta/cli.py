@@ -2,9 +2,9 @@
 
 Exemplos::
 
-    python -m assistente_consulta exemplos/consulta_simulada.json --sem-llm
-    python -m assistente_consulta exemplos/consulta_simulada.json
-    python -m assistente_consulta exemplos/consulta_simulada.json --json saida.json
+    python -m assistente_consulta exemplos/consulta_cardiologia.json --sem-llm
+    python -m assistente_consulta exemplos/consulta_cardiologia.json
+    python -m assistente_consulta exemplos/consulta_cardiologia.json --json saida.json
     python -m assistente_consulta --audio consulta.wav --somente-transcricao
     python -m assistente_consulta --microfone --sem-llm
     python -m assistente_consulta --listar-dispositivos

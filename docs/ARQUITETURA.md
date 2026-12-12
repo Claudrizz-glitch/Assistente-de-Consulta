@@ -133,6 +133,15 @@ Fluxo: `AudioSource` (PyAV) → fragmentos → `FasterWhisperTranscriber` →
   termos no Hugging Face e `HF_TOKEN`, ainda não configurados. A lógica de
   atribuição e de rótulos globais está coberta por testes com dados simulados.
 
+## Escopo clínico
+
+O sistema apoia consultas médicas. Em 11/12/2026 o escopo clínico da base de
+conhecimento e dos cenários de teste foi definido como **cardiologia**
+(hipertensão, dislipidemias, doença coronariana, dor torácica, fibrilação atrial
+e insuficiência cardíaca). A arquitetura não muda: o escopo afeta o léxico de
+palavras-chave, as consultas simuladas e as fontes do RAG. Os termos gerais do
+léxico foram mantidos. A decisão aguarda confirmação da orientação.
+
 ## Pendências que dependem de decisões ou recursos externos
 
 | Item | Dependência |
@@ -141,8 +150,8 @@ Fluxo: `AudioSource` (PyAV) → fragmentos → `FasterWhisperTranscriber` →
 | Testes e ajustes do STT: WER, DER, latência, escolha do tamanho do modelo, calibração da fragmentação | Cronograma 12/26 (jiwer, pyannote.metrics) |
 | Associação falante → papel (médico/paciente) | Interface de usuário (06/27, CSU01) |
 | Modelo de linguagem especializado em domínio médico | Seleção e verificação de viabilidade local (05/27) |
-| Base de conhecimento médica (acervo curado, PCDTs CONITEC/MS) com BGE-M3 + Sentence Transformers + Qdrant | Coleta e curadoria das fontes; implementação na etapa de RAG (04/27) |
-| Léxico de palavras-chave clínicas | Revisão por profissional de saúde (02/27) |
+| Base de conhecimento de cardiologia (acervo curado de diretrizes da SBC, ver [FONTES_RAG.md](FONTES_RAG.md)) com BGE-M3 + Sentence Transformers + Qdrant | Fontes coletadas e convertidas (12/26); limpeza, indexação e implementação na etapa de RAG (04/27) |
+| Léxico de palavras-chave clínicas (ampliado com termos de cardiologia) | Revisão por profissional de saúde (02/27) |
 | Calibração de limiares de blocos e seleção | Testes com cenários simulados (12/26, 08/27) |
 | Interface de usuário não intrusiva | Etapa 06/27 |
 | Avaliação de qualidade dos insights | Validação com especialistas em cenários simulados (08/27) |

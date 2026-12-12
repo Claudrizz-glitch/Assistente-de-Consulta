@@ -5,6 +5,11 @@ e modelos de linguagem executados localmente. Projeto de pesquisa (PIBITI):
 *Desenvolvimento de um Assistente Inteligente para Apoio em Consultas Médicas
 via Transcrição e LLMs*.
 
+**Escopo clínico atual: cardiologia.** A base de conhecimento do RAG usa
+diretrizes da Sociedade Brasileira de Cardiologia ([lista de fontes](docs/FONTES_RAG.md)),
+e o exemplo principal é uma consulta fictícia de cardiologia
+(`exemplos/consulta_cardiologia.json`).
+
 > **Aviso de responsabilidade clínica.** Este sistema é exclusivamente uma
 > ferramenta de apoio à decisão clínica. Ele **não** realiza diagnósticos,
 > **não** prescreve medicamentos ou dosagens e **não** determina tratamentos,
@@ -36,7 +41,7 @@ Pipeline modular, conforme "Materiais e Métodos" do Projeto de Pesquisa:
 | `processing/selection.py` | Critérios limitantes de envio ao LLM + contexto | Implementado |
 | `llm/` | Interface `LLMClient`; cliente Ollama local (`ollama-python`) | Implementado |
 | `analysis/relevance.py` | Decisão de relevância clínica via LLM | Implementado (`llama3.2:3b`) |
-| `retrieval/` | Contrato `Retriever` com fontes rastreáveis | Contrato pronto; base de conhecimento **pendente** |
+| `retrieval/` | Contrato `Retriever` com fontes rastreáveis | Contrato pronto; fontes de cardiologia coletadas, indexação **pendente** |
 | `analysis/insights.py` | Insights separando relato / evidência / inferência | Implementado (modelo médico **pendente**) |
 | `analysis/safety.py` | Bloqueio de prescrição, dosagem, conduta, diagnóstico | Implementado (salvaguarda mínima) |
 | `pipeline.py` | Orquestração em lote e contínua, com registro | Implementado |
@@ -69,13 +74,13 @@ python -m venv .venv
 Somente etapas determinísticas (não requer Ollama):
 
 ```bash
-python -m assistente_consulta exemplos/consulta_simulada.json --sem-llm
+python -m assistente_consulta exemplos/consulta_cardiologia.json --sem-llm
 ```
 
 Pipeline completo com LLM local, gravando o registro de rastreabilidade:
 
 ```bash
-python -m assistente_consulta exemplos/consulta_simulada.json --json saidas/registro.json
+python -m assistente_consulta exemplos/consulta_cardiologia.json --json saidas/registro.json
 ```
 
 Transcrição de um arquivo de áudio (somente STT, gravando a transcrição):
@@ -95,7 +100,7 @@ python -m assistente_consulta --microfone --sem-llm
 interlocutor), com transcrição de referência para avaliação do STT:
 
 ```bash
-python scripts/gerar_audio_simulado.py exemplos/consulta_simulada.json saidas/consulta_simulada
+python scripts/gerar_audio_simulado.py exemplos/consulta_cardiologia.json saidas/consulta_cardiologia
 ```
 
 Configuração por variáveis de ambiente: `ASSISTENTE_OLLAMA_URL`,

@@ -11,6 +11,7 @@ from assistente_consulta.transcription import SimulatedTranscriptSource, Transcr
 from .helpers import FakeLLM
 
 EXAMPLE = Path(__file__).resolve().parent.parent / "exemplos" / "consulta_simulada.json"
+EXAMPLE_CARDIO = Path(__file__).resolve().parent.parent / "exemplos" / "consulta_cardiologia.json"
 
 
 class SimulatedSourceTests(unittest.TestCase):
@@ -61,6 +62,22 @@ class PipelineTests(unittest.TestCase):
         self.assertIsNotNone(results[1].insight)
         self.assertIsNone(results[2].insight)
         json.dumps([r.to_dict() for r in results], ensure_ascii=False)  # serializável
+
+
+class CardiologyExampleTests(unittest.TestCase):
+    """Cenário fictício de cardiologia (escopo clínico atual do projeto)."""
+
+    def setUp(self):
+        segments = list(SimulatedTranscriptSource.from_file(EXAMPLE_CARDIO).segments())
+        self.results = ConsultationPipeline.from_settings(Settings()).run(segments)
+
+    def test_selection(self):
+        self.assertEqual([r.selected for r in self.results], [False, True, True, True])
+
+    def test_cardiology_keywords_detected(self):
+        found = self.results[1].block.keywords
+        self.assertIn("aperto no peito", found["sintomas"])
+        self.assertIn("infarto", self.results[2].block.keywords["historico"])
 
 
 if __name__ == "__main__":

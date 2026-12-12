@@ -1,0 +1,65 @@
+{
+  "descricao": "Consulta FICTÍCIA de cardiologia para testes de desenvolvimento. Não contém dados reais de pacientes.",
+  "segmentos": [
+    {
+      "interlocutor": "MEDICO",
+      "inicio": 0.0,
+      "fim": 2.0,
+      "texto": "Bom dia, pode sentar."
+    },
+    {
+      "interlocutor": "PACIENTE",
+      "inicio": 2.3,
+      "fim": 4.2,
+      "texto": "Bom dia, doutora. Hum, cheguei um pouco cansado do caminho."
+    },
+    {
+      "interlocutor": "MEDICO",
+      "inicio": 9.0,
+      "fim": 11.0,
+      "texto": "Então, o que trouxe o senhor aqui hoje?"
+    },
+    {
+      "interlocutor": "PACIENTE",
+      "inicio": 11.5,
+      "fim": 15.0,
+      "texto": "Eu tenho sentido um aperto no peito, principalmente quando subo escada."
+    },
+    {
+      "interlocutor": "PACIENTE",
+      "inicio": 15.4,
+      "fim": 18.0,
+      "texto": "Começou há duas semanas. Ééé... e também sinto falta de ar ao esforço."
+    },
+    {
+      "interlocutor": "MEDICO",
+      "inicio": 18.5,
+      "fim": 21.0,
+      "texto": "A dor irradia para o braço ou para a mandíbula? Passa quando o senhor descansa?"
+    },
+    {
+      "interlocutor": "PACIENTE",
+      "inicio": 21.5,
+      "fim": 24.5,
+      "texto": "Irradia para o braço esquerdo e passa em uns cinco minutos de repouso."
+    },
+    {
+      "interlocutor": "MEDICO",
+      "inicio": 28.0,
+      "fim": 31.0,
+      "texto": "Tem pressão alta, colesterol alto ou diabetes? O senhor fuma?"
+    },
+    {
+      "interlocutor": "PACIENTE",
+      "inicio": 31.5,
+      "fim": 36.0,
+      "texto": "Tenho pressão alta e colesterol alto, tomo losartana. Fumo há vinte anos. Meu pai teve infarto aos cinquenta e cinco."
+    },
+    {
+      "interlocutor": "MEDICO",
+      "inicio": 41.0,
+      "fim": 43.5,
+      "texto": "Certo. Vou medir a pressão e fazer um eletrocardiograma agora."
+    }
+  ]
+}
