@@ -55,7 +55,17 @@ com citação literal. No máximo 3 relatos e 3 inferências."""
 
 
 class InsightGenerator:
-    def __init__(self, llm: LLMClient, retriever: Retriever | None = None, *, evidence_limit: int = 3):
+    def __init__(
+        self,
+        llm: LLMClient,
+        retriever: Retriever | None = None,
+        *,
+        evidence_limit: int = 3,
+        always_retrieve: bool = False,
+    ):
+        # always_retrieve ignora ``needs_evidence``: útil quando o modelo de
+        # relevância não indica a necessidade de evidências (observado no 3B).
+        self.always_retrieve = always_retrieve
         self.llm = llm
         self.retriever = retriever or NullRetriever()
         self.evidence_limit = evidence_limit
@@ -83,7 +93,7 @@ class InsightGenerator:
     ) -> Insight:
         insight = Insight(block_index=block.index, disclaimer=DISCLAIMER, model=self.llm.model)
 
-        if decision.needs_evidence:
+        if decision.needs_evidence or self.always_retrieve:
             try:
                 insight.evidence = list(self.retriever.retrieve(block, limit=self.evidence_limit))
             except Exception as exc:  # falha na recuperação não deve derrubar a consulta

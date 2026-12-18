@@ -5,6 +5,7 @@ Variáveis de ambiente:
   ASSISTENTE_MODELO_RELEVANCIA   modelo de decisão de relevância
   ASSISTENTE_MODELO_INSIGHTS     modelo de geração de insights
   ASSISTENTE_PALAVRAS_CHAVE      caminho de um léxico JSON alternativo
+  ASSISTENTE_BASE_CONHECIMENTO   pasta com os trechos limpos das diretrizes (*.jsonl)
   ASSISTENTE_MODELO_STT          modelo faster-whisper (padrão: small)
   ASSISTENTE_STT_DISPOSITIVO     cpu | cuda (padrão: cpu)
   ASSISTENTE_STT_PRECISAO        compute_type do CTranslate2 (padrão: int8)
@@ -35,6 +36,7 @@ class Settings:
     relevance_model: str = DEFAULT_MODEL
     insight_model: str = DEFAULT_MODEL
     keywords_path: str | None = None
+    knowledge_base_path: str | None = None
     llm_timeout: float = 120.0
     cleaning: CleaningConfig = field(default_factory=CleaningConfig)
     segmentation: SegmentationConfig = field(default_factory=SegmentationConfig)
@@ -65,6 +67,7 @@ class Settings:
             relevance_model=env.get("ASSISTENTE_MODELO_RELEVANCIA", DEFAULT_MODEL),
             insight_model=env.get("ASSISTENTE_MODELO_INSIGHTS", DEFAULT_MODEL),
             keywords_path=env.get("ASSISTENTE_PALAVRAS_CHAVE") or None,
+            knowledge_base_path=env.get("ASSISTENTE_BASE_CONHECIMENTO") or None,
             stt=stt,
             diarization_model=env.get("ASSISTENTE_MODELO_DIARIZACAO", DEFAULT_DIARIZATION_MODEL),
             hf_token=env.get("HF_TOKEN") or None,

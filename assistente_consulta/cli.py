@@ -27,6 +27,7 @@ from .config import Settings
 from .llm import OllamaClient
 from .models import InsightKind
 from .pipeline import BlockResult, ConsultationPipeline
+from .retrieval import LexicalRetriever
 from .transcription import SimulatedTranscriptSource, TranscriptFormatError
 
 _KIND_LABEL = {
@@ -55,6 +56,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--sem-diarizacao", action="store_true", help="não identifica interlocutores")
     parser.add_argument("--salvar-transcricao", metavar="ARQUIVO", help="grava a transcrição em JSON (formato simulado)")
     parser.add_argument("--json", metavar="ARQUIVO", help="grava o registro completo em JSON")
+    parser.add_argument(
+        "--base-conhecimento", metavar="PASTA",
+        help="pasta com os trechos limpos das diretrizes (*.jsonl); ativa a recuperação de evidências",
+    )
+    parser.add_argument(
+        "--sempre-recuperar", action="store_true",
+        help="busca evidências em todo bloco relevante, mesmo sem indicação do modelo de relevância",
+    )
+    parser.add_argument(
+        "--incluir-posologia", action="store_true",
+        help="inclui trechos com doses na recuperação (padrão: excluídos, RN13/RN14)",
+    )
     args = parser.parse_args(argv)
 
     for stream in (sys.stdout, sys.stderr):
@@ -62,6 +75,8 @@ def main(argv: list[str] | None = None) -> int:
             stream.reconfigure(encoding="utf-8")
 
     settings = Settings.from_env()
+    if args.base_conhecimento:
+        settings.knowledge_base_path = args.base_conhecimento
     if args.modelo_stt:
         settings.stt.model = args.modelo_stt
 
@@ -185,8 +200,22 @@ def _run_pipeline(args, settings: Settings, source, live) -> int:
             )
             return 3
         insight_llm = OllamaClient(settings.insight_model, settings.ollama_url, timeout=settings.llm_timeout)
+        retriever = None
+        if settings.knowledge_base_path:
+            try:
+                retriever = LexicalRetriever.from_directory(
+                    settings.knowledge_base_path, include_dosage=args.incluir_posologia
+                )
+            except (OSError, ValueError) as exc:
+                print(f"Erro ao carregar a base de conhecimento: {exc}", file=sys.stderr)
+                return 2
+            print(
+                f"Base de conhecimento: {len(retriever)} trechos "
+                f"({retriever.excluded_dosage} com posologia excluídos).",
+                file=sys.stderr,
+            )
         relevance = RelevanceClassifier(relevance_llm)
-        insights = InsightGenerator(insight_llm)
+        insights = InsightGenerator(insight_llm, retriever, always_retrieve=args.sempre_recuperar)
 
     pipeline = ConsultationPipeline.from_settings(settings, relevance=relevance, insights=insights)
     results = []
@@ -230,7 +259,8 @@ def _print_result(r: BlockResult) -> None:
         refs = f" (refs: {', '.join(item.references)})" if item.references else ""
         print(f"   • {_KIND_LABEL[item.kind]}: {item.content}{refs}")
     for ev in ins.evidence:
-        print(f"   • EVIDÊNCIA [{ev.id}] {ev.content} — fonte: {ev.source}")
+        where = f" ({ev.reference})" if ev.reference else ""
+        print(f"   • EVIDÊNCIA [{ev.id}] {ev.content} — fonte: {ev.source}{where}")
     for u in ins.uncertainties:
         print(f"   ? Incerteza: {u}")
     if ins.insufficient_evidence:

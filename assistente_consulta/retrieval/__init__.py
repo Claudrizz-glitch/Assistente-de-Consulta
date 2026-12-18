@@ -1,9 +1,10 @@
 """Interface de recuperação de evidências (RAG) — cronograma 04/27.
 
-A base de conhecimento médica, o método de indexação e o banco vetorial ainda
-NÃO foram definidos no Projeto de Pesquisa. Este módulo fixa apenas o contrato:
-toda evidência retornada deve identificar sua fonte (``Evidence.source``) para
-garantir rastreabilidade. ``NullRetriever`` é usado enquanto não houver base.
+Este módulo fixa o contrato: toda evidência retornada deve identificar sua
+fonte (``Evidence.source``) para garantir rastreabilidade. ``NullRetriever`` é
+usado quando não há base. ``LexicalRetriever`` (BM25) busca no acervo de
+diretrizes de cardiologia já limpo; a busca vetorial (BGE-M3 + Qdrant) entrará
+como outra implementação do mesmo contrato.
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ from __future__ import annotations
 from typing import Protocol, runtime_checkable
 
 from ..models import Evidence, TextBlock
+from .lexical import KnowledgeChunk, LexicalRetriever, load_chunks
 
 
 @runtime_checkable
@@ -26,4 +28,4 @@ class NullRetriever:
         return []
 
 
-__all__ = ["NullRetriever", "Retriever"]
+__all__ = ["KnowledgeChunk", "LexicalRetriever", "NullRetriever", "Retriever", "load_chunks"]

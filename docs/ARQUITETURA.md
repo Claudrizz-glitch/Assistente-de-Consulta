@@ -17,7 +17,7 @@ cada requisito foi traduzido em código e o que permanece em aberto.
 | LLM runtime / modelo | Ollama / Llama | Em uso (`llm/`) |
 | Cliente LLM | ollama-python | Em uso (`llm/ollama.py`) |
 | Modelo Llama inicial | Llama 3.2 3B | Em uso como padrão (`llama3.2:3b`) |
-| Embeddings, banco vetorial, RAG | BGE-M3, Sentence Transformers, Qdrant, RAG próprio | Etapa futura (contrato `retrieval.Retriever` pronto) |
+| Embeddings, banco vetorial, RAG | BGE-M3, Sentence Transformers, Qdrant, RAG próprio | Etapa futura (contrato `retrieval.Retriever` pronto; busca lexical BM25 como linha de base) |
 | Interface | Streamlit | Etapa futura |
 | Avaliação | jiwer, pyannote.metrics, Ragas, Pandas, Jupyter, scikit-learn | Etapa futura (12/26 em diante) |
 
@@ -31,7 +31,7 @@ cada requisito foi traduzido em código e o que permanece em aberto.
 | (d) Blocos por pausa, tamanho, tempo e palavras-chave | `processing.segmentation.BlockBuilder` + `processing.keywords.KeywordDetector` |
 | Critérios limitantes de envio ao LLM (custo e contexto) | `processing.selection.SelectionPolicy` |
 | (e) Bloco com palavra-chave → LLM de decisão | `analysis.relevance.RelevanceClassifier` |
-| 04/27 Base de conhecimento e RAG local | `retrieval.Retriever` (contrato), `NullRetriever` |
+| 04/27 Base de conhecimento e RAG local | `retrieval.Retriever` (contrato), `NullRetriever`, `LexicalRetriever` (BM25 sobre as diretrizes limpas) |
 | (f) Insights com LLM de domínio médico | `analysis.insights.InsightGenerator` |
 | 06/27 Interface de usuário | Não implementado (etapa futura); CLI apenas para desenvolvimento |
 | Avaliação em cenários simulados | `transcription.SimulatedTranscriptSource`, `exemplos/` e registro JSON do pipeline |
@@ -133,6 +133,33 @@ Fluxo: `AudioSource` (PyAV) → fragmentos → `FasterWhisperTranscriber` →
   termos no Hugging Face e `HF_TOKEN`, ainda não configurados. A lógica de
   atribuição e de rótulos globais está coberta por testes com dados simulados.
 
+## Recuperação de evidências (linha de base lexical)
+
+19. **`LexicalRetriever` (BM25, biblioteca padrão)** lê os trechos limpos de
+    `scripts/preparar_fontes_rag.py` e implementa `Retriever`. Não substitui a
+    busca vetorial prevista (BGE-M3 + Qdrant, #23, #24, #33): é a linha de base
+    para compará-la e a alternativa quando não houver índice. A troca não
+    altera o restante do pipeline.
+20. **Rastreabilidade (RN08):** cada `Evidence` traz instituição, documento,
+    ano e DOI em `source`, e seção e páginas em `reference`.
+21. **Doses fora da recuperação (RN13/RN14):** os 162 trechos marcados com
+    `tem_posologia` não são recuperados por padrão (`--incluir-posologia`
+    altera isso). Também ficam de fora trechos com menos de 200 caracteres.
+22. **Diversidade:** no máximo 2 trechos por documento e ao menos 2 termos
+    distintos em comum com a consulta, porque as diretrizes se sobrepõem em parte.
+23. **Verificação (12/2026):** na consulta simulada de cardiologia, com
+    `--sempre-recuperar`, as evidências vieram com fonte e página. Para
+    "aperto no peito", dois dos três trechos eram pertinentes (história clínica
+    e diagnóstico diferencial da angina). Para o bloco de fatores de risco, os
+    trechos foram só parcialmente úteis. A busca lexical depende de os termos da
+    consulta (fala do paciente) aparecerem no texto das diretrizes (linguagem
+    técnica), o que limita o resultado. Isso motiva a busca vetorial.
+24. **Achado:** com `llama3.2:3b`, a decisão de relevância devolveu
+    `necessita_evidencias = false` nos blocos relevantes, e então a recuperação
+    contextual não era acionada. Por isso existe `--sempre-recuperar`. O
+    critério para acionar a recuperação precisa ser revisto na etapa de prompt
+    (03/27).
+
 ## Escopo clínico
 
 O sistema apoia consultas médicas. Em 11/12/2026 o escopo clínico da base de
@@ -150,7 +177,7 @@ léxico foram mantidos. A decisão aguarda confirmação da orientação.
 | Testes e ajustes do STT: WER, DER, latência, escolha do tamanho do modelo, calibração da fragmentação | Cronograma 12/26 (jiwer, pyannote.metrics) |
 | Associação falante → papel (médico/paciente) | Interface de usuário (06/27, CSU01) |
 | Modelo de linguagem especializado em domínio médico | Seleção e verificação de viabilidade local (05/27) |
-| Base de conhecimento de cardiologia (acervo curado de diretrizes da SBC, ver [FONTES_RAG.md](FONTES_RAG.md)) com BGE-M3 + Sentence Transformers + Qdrant | Fontes coletadas e convertidas (12/26); limpeza, indexação e implementação na etapa de RAG (04/27) |
+| Base de conhecimento de cardiologia (acervo curado de diretrizes da SBC, ver [FONTES_RAG.md](FONTES_RAG.md)) com BGE-M3 + Sentence Transformers + Qdrant | Fontes coletadas, convertidas e limpas; busca lexical pronta. Faltam estratégia de chunking (#22), embeddings (#23) e banco vetorial (#24) |
 | Léxico de palavras-chave clínicas (ampliado com termos de cardiologia) | Revisão por profissional de saúde (02/27) |
 | Calibração de limiares de blocos e seleção | Testes com cenários simulados (12/26, 08/27) |
 | Interface de usuário não intrusiva | Etapa 06/27 |

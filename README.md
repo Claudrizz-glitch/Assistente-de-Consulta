@@ -41,7 +41,7 @@ Pipeline modular, conforme "Materiais e Métodos" do Projeto de Pesquisa:
 | `processing/selection.py` | Critérios limitantes de envio ao LLM + contexto | Implementado |
 | `llm/` | Interface `LLMClient`; cliente Ollama local (`ollama-python`) | Implementado |
 | `analysis/relevance.py` | Decisão de relevância clínica via LLM | Implementado (`llama3.2:3b`) |
-| `retrieval/` | Contrato `Retriever` com fontes rastreáveis | Contrato pronto; fontes de cardiologia coletadas, indexação **pendente** |
+| `retrieval/` | Contrato `Retriever` com fontes rastreáveis; busca BM25 (`LexicalRetriever`) nas diretrizes de cardiologia | Busca lexical implementada (linha de base); busca vetorial (BGE-M3 + Qdrant) **pendente** |
 | `analysis/insights.py` | Insights separando relato / evidência / inferência | Implementado (modelo médico **pendente**) |
 | `analysis/safety.py` | Bloqueio de prescrição, dosagem, conduta, diagnóstico | Implementado (salvaguarda mínima) |
 | `pipeline.py` | Orquestração em lote e contínua, com registro | Implementado |
@@ -83,6 +83,16 @@ Pipeline completo com LLM local, gravando o registro de rastreabilidade:
 python -m assistente_consulta exemplos/consulta_cardiologia.json --json saidas/registro.json
 ```
 
+Com recuperação de evidências nas diretrizes (pasta gerada por
+`scripts/preparar_fontes_rag.py`, ver [docs/FONTES_RAG.md](docs/FONTES_RAG.md)).
+Trechos com posologia ficam de fora (`--incluir-posologia` os inclui);
+`--sempre-recuperar` busca evidências em todo bloco relevante, mesmo quando o
+modelo de relevância não pede (o `llama3.2:3b` não pediu nos testes):
+
+```bash
+python -m assistente_consulta exemplos/consulta_cardiologia.json --base-conhecimento saidas/fontes_rag/limpo --sempre-recuperar
+```
+
 Transcrição de um arquivo de áudio (somente STT, gravando a transcrição):
 
 ```bash
@@ -105,7 +115,7 @@ python scripts/gerar_audio_simulado.py exemplos/consulta_cardiologia.json saidas
 
 Configuração por variáveis de ambiente: `ASSISTENTE_OLLAMA_URL`,
 `ASSISTENTE_MODELO_RELEVANCIA`, `ASSISTENTE_MODELO_INSIGHTS`,
-`ASSISTENTE_PALAVRAS_CHAVE` (léxico alternativo), `ASSISTENTE_MODELO_STT`,
+`ASSISTENTE_PALAVRAS_CHAVE` (léxico alternativo), `ASSISTENTE_BASE_CONHECIMENTO`, `ASSISTENTE_MODELO_STT`,
 `ASSISTENTE_STT_DISPOSITIVO`, `ASSISTENTE_STT_PRECISAO`,
 `ASSISTENTE_MODELO_DIARIZACAO`, `HF_TOKEN`.
 
